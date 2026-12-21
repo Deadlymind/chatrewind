@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { locale, plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import {
   Download,
   Upload,
@@ -15,26 +17,27 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  fmt,
-  hourLabel,
   summarize,
   sampleText,
-  paint,
   day,
   type Order,
   type Person,
 } from "./recap";
+import { exchanged, formats, paint, recapFont } from "./presentation";
 import { download } from "./files";
-import { analyze, type Result } from "./import";
+import { analyze, type Analysis, type Result } from "./import";
 import "./tool.css";
-const date = (n: number) => new Date(n).toISOString().slice(0, 10);
 const palette = ["#bff16c", "#fcad81", "#b8a1ff", "#ff9ecd", "#7ce2d2"];
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const colors = ["Lime", "Peach", "Lavender", "Pink", "Mint"];
-const example = () => summarize(sampleText());
 
 export default function ChatRewind() {
-  const [parsed, set] = useState(example),
+  const lang = useLocale();
+  const { date, fmt, hourLabel, messages, percent, quantity, yearLabel } = useMemo(
+    () => formats(lang),
+    [lang],
+  );
+  const [imported, set] = useState<Analysis | null>(null),
     [source, setSource] = useState<File | null>(null),
     [order, change] = useState<Order>("auto"),
     [year, filter] = useState("All years"),
@@ -48,7 +51,13 @@ export default function ChatRewind() {
   const preview = useRef<HTMLCanvasElement>(null);
   const worker = useRef<Worker | null>(null);
   const generation = useRef(0);
-  const sample = !source;
+  const sample = !imported;
+  // Rebuild only the fictional conversation. Uploaded data stays untouched,
+  // including its word counts, names, filters and masking choices.
+  const parsed = useMemo(
+    () => imported ?? summarize(lang === "en" ? sampleText() : sampleText(t)),
+    [imported, lang],
+  );
   const s = parsed.byYear.get(year) ?? parsed.all;
   const list = s.ranked;
 
@@ -57,15 +66,25 @@ export default function ChatRewind() {
     worker.current?.terminate();
   }, []);
   useEffect(() => {
-    try {
-      if (preview.current) paint(preview.current, s, color);
-    } catch {
-      warn("Could not render the recap.");
+    let current = true;
+    function draw() {
+      try {
+        if (current && preview.current) paint(preview.current, s, color, lang);
+      } catch {
+        warn("Could not render the recap.");
+      }
     }
-  }, [s, color]);
+    draw();
+    void recapFont(lang)?.then(draw);
+    return () => { current = false; };
+  }, [s, color, lang]);
 
   function alias(p: Person) {
-    return hidden ? <>Member {p.id}</> : <bdi translate="no">{p.name}</bdi>;
+    return (
+      <bdi translate="no">
+        {hidden ? t("Member {number}", { number: fmt(p.id) }) : p.name}
+      </bdi>
+    );
   }
   function best(key: keyof Pick<Person, "starts" | "nights" | "emoji">) {
     return list.reduce((a, b) => (a[key] >= b[key] ? a : b));
@@ -83,7 +102,7 @@ export default function ChatRewind() {
     loading(false);
     conceal();
     setSource(null);
-    set(example());
+    set(null);
     filter("All years");
     change("auto");
   }
@@ -122,12 +141,14 @@ export default function ChatRewind() {
       fallback();
     }
   }
-  function save() {
-    const canvas = preview.current;
-    if (!canvas) return;
+  async function save() {
     const id = generation.current;
     try {
-      paint(canvas, s, color);
+      const pending = recapFont(lang);
+      if (pending) await pending;
+      if (id !== generation.current || !preview.current || locale() !== lang) return;
+      const canvas = pending ? document.createElement("canvas") : preview.current;
+      paint(canvas, s, color, lang);
       canvas.toBlob((b) => {
         if (id !== generation.current) return;
         if (b) download("chat-rewind.png", b);
@@ -170,7 +191,7 @@ export default function ChatRewind() {
           onClick={() => file.current?.click()}
         >
           <Upload />
-          {busy ? "Reading…" : "Open chat"}
+          <span translate="no">{t(busy ? "Reading…" : "Open chat")}</span>
         </button>
         {sample && !busy ? null : (
           <button
@@ -184,9 +205,9 @@ export default function ChatRewind() {
         )}
       </div>
       <div className="panel row cr-options">
-        <span>
+        <span translate="no">
           <MessagesSquare />
-          {sample ? "Sample conversation" : "Imported chat"}
+          {t(sample ? "Sample conversation" : "Imported chat")}
         </span>
         <label>
           Date order
@@ -200,7 +221,11 @@ export default function ChatRewind() {
               else change(next);
             }}
           >
-            <option value="auto">Auto{source && parsed.order !== "auto" && <> · {parsed.order === "mdy" ? "Month first" : "Day first"}</>}</option>
+            <option value="auto" translate="no">
+              {t(source && parsed.order !== "auto"
+                ? parsed.order === "mdy" ? "Auto · Month first" : "Auto · Day first"
+                : "Auto")}
+            </option>
             <option value="dmy">Day first</option>
             <option value="mdy">Month first</option>
           </select>
@@ -218,22 +243,24 @@ export default function ChatRewind() {
         >
           <option value="All years">All years</option>
           {Array.from(parsed.byYear.keys()).map((y) => (
-            <option key={y}>{y}</option>
+            <option key={y} value={y}>{yearLabel(Number(y))}</option>
           ))}
         </select>
-        <button type="button" className="btn" disabled={busy} onClick={() => {
+        <button type="button" className="btn" translate="no" disabled={busy} onClick={() => {
           mask(!hidden);
           reveal(false);
         }}>
           {hidden ? <Eye /> : <EyeOff />}
-          {hidden ? "Show names" : "Hide names"}
+          {t(hidden ? "Show names" : "Hide names")}
         </button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" translate="no">{t(error)}</p>}
       {parsed.skipped > 0 && (
-        <p role="status">
-          Skipped {parsed.skipped} invalid dates. Try changing the date
-          order.
+        <p role="status" translate="no">
+          {quantity(parsed.skipped,
+            "Skipped {number} invalid date. Try changing the date order.",
+            "Skipped {number} invalid dates. Try changing the date order.",
+          )}
         </p>
       )}
       <details className="cr-instructions">
@@ -251,30 +278,29 @@ export default function ChatRewind() {
           <div className="cr-grid">
             <section className="cr-feature">
               <div className="cr-kicker">
-                <Sparkles /> {date(s.first)} — {date(s.last!)}
+                <Sparkles /> <bdi>{date(s.first)}</bdi> — <bdi>{date(s.last!)}</bdi>
               </div>
               <div className="cr-big">{fmt(s.total)}</div>
-              <h2>messages exchanged</h2>
+              <h2 translate="no">{exchanged(s.total)}</h2>
               <div role="img" className="cr-hist" aria-label="Messages by hour">
                 {s.hours.map((v, i) => (
                   <i
                     className={s.peak === i ? "cr-peak" : ""}
                     style={{ height: 3 + (v / s.hours[s.peak]) * 97 + "%" }}
                     key={i}
-                    title={hourLabel(i) + " · " + fmt(v) + " messages"}
+                    translate="no"
+                    title={hourLabel(i) + " · " + messages(v)}
                   />
                 ))}
               </div>
               <div className="cr-axis">
-                <span>00:00</span>
-                <span>06:00</span>
-                <span>12:00</span>
-                <span>18:00</span>
-                <span>23:00</span>
+                {[0, 6, 12, 18, 23].map((hour) => (
+                  <span key={hour}>{hourLabel(hour)}</span>
+                ))}
               </div>
-              <p>
-                Peak hour <strong>{hourLabel(s.peak)}</strong> ·{" "}
-                {fmt(s.hours[s.peak])} messages
+              <p translate="no">
+                {t("Peak hour")} <strong><bdi>{hourLabel(s.peak)}</bdi></strong> ·{" "}
+                {messages(s.hours[s.peak])}
               </p>
               <details className="cr-hourly">
                 <summary>Messages by hour</summary>
@@ -291,25 +317,27 @@ export default function ChatRewind() {
                   icon: <Flame />,
                   title: "Longest streak",
                   num: fmt(s.streak),
-                  note: <>days in a row · through <bdi>{date(s.end * day)}</bdi></>,
+                  note: plural(s.streak, "day · through {date}", "days in a row · through {date}", {
+                    date: date(s.end * day),
+                  }),
                 },
                 {
                   icon: <Moon />,
                   title: "Late nights",
                   num: fmt(s.night),
-                  note: "messages from midnight to 5 am",
+                  note: plural(s.night, "message from midnight to 5 am", "messages from midnight to 5 am"),
                 },
                 {
                   icon: <CalendarRange />,
                   title: "Active days",
                   num: fmt(s.days.size),
-                  note: <><bdi>{date(s.busiest[0] * day)}</bdi> was busiest</>,
+                  note: t("{date} was busiest", { date: date(s.busiest[0] * day) }),
                 },
                 {
                   icon: <Smile />,
                   title: "Emoji count",
                   num: fmt(s.emojiCount),
-                  note: <><bdi>{fmt(s.wordCount)}</bdi> words exchanged</>,
+                  note: quantity(s.wordCount, "{number} word exchanged", "{number} words exchanged"),
                 },
               ].map((card) => (
                 <section key={card.title}>
@@ -318,7 +346,7 @@ export default function ChatRewind() {
                     {card.title}
                   </h3>
                   <strong>{card.num}</strong>
-                  <p>{card.note}</p>
+                  <p translate="no">{card.note}</p>
                 </section>
               ))}
             </div>
@@ -326,15 +354,18 @@ export default function ChatRewind() {
           <div className="cr-grid">
             <section className="panel cr-team">
               <h2>Who kept it going?</h2>
-              <p className="muted">
-                {list.length} participants · share of messages
+              <p className="muted" translate="no">
+                {quantity(list.length,
+                  "{number} participant · share of messages",
+                  "{number} participants · share of messages",
+                )}
               </p>
               <section className="cr-scroll" tabIndex={0} aria-label="Who kept it going?">
                 {list.slice(0, expanded ? 500 : 6).map((p) => (
                   <div key={p.id} className="cr-person">
                     <b>{alias(p)}</b>
                     <span>
-                      {fmt(p.count)} · {((100 * p.count) / s.total).toFixed(1)}%
+                      {fmt(p.count)} · {percent(p.count / s.total)}
                     </span>
                     <div>
                       <i
@@ -351,12 +382,13 @@ export default function ChatRewind() {
                 <button
                   type="button"
                   className="btn"
+                  translate="no"
                   aria-expanded={expanded}
                   onClick={() => expand(!expanded)}
                 >
                   {expanded
-                    ? "Show less"
-                    : <>Show top {Math.min(500, list.length)}</>}
+                    ? t("Show less")
+                    : t("Show top {count}", { count: fmt(Math.min(500, list.length)) })}
                 </button>
               )}
               <div className="cr-awards">
@@ -427,10 +459,11 @@ export default function ChatRewind() {
                   type="button"
                   className="btn"
                   disabled={busy}
+                  translate="no"
                   aria-expanded={showWords}
                   onClick={() => reveal(!showWords)}
                 >
-                  {showWords ? "Hide words" : "Reveal frequent words"}
+                  {t(showWords ? "Hide words" : "Reveal frequent words")}
                 </button>
                 {showWords && (
                   <div className="row cr-words">
@@ -459,7 +492,8 @@ export default function ChatRewind() {
               {palette.map((c, i) => (
                 <button
                   type="button"
-                  aria-label={"Recap colour " + colors[i]}
+                  translate="no"
+                  aria-label={t("Recap colour " + colors[i])}
                   className="cr-color"
                   key={c}
                   aria-pressed={color === c}

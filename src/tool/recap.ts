@@ -219,8 +219,11 @@ export function summarize(raw: string, order: Order = "auto") {
   return { all, byYear, skipped: parsed.skipped, order: parsed.order };
 }
 
-export function sampleText() {
+export function sampleText(translate: (text: string) => string = (text) => text) {
   const lines: string[] = [];
+  const names = ["Maya", "Theo", "Aya", "Sami", "Maya", "Theo", "Maya"].map(
+    (name) => translate(name),
+  );
   const texts = [
     "Coffee before the train? ☕",
     "I booked the tickets 🎫",
@@ -238,61 +241,18 @@ export function sampleText() {
     "Pizza tonight? 🍕",
     "Always 😂😂",
     "Let’s plan another trip 💫",
-  ];
+  ].map((message) => translate(message));
   for (let i = 0; i < 310; i++) {
     if (i % 17 === 7 || i % 23 === 4 || i % 37 === 3) continue;
     const date = new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10);
     for (let j = 0; j < 5 + ((i * 7) % 27); j++) {
       const slot = (i * 43 + j * 17) % 103;
       const h = slot < 45 ? 18 + (slot % 5) : (j * 17 + i * 3) % 24;
-      const name = ["Maya", "Theo", "Aya", "Sami", "Maya", "Theo", "Maya"][
-        (i + j * 3) % 7
-      ];
+      const name = names[(i + j * 3) % names.length];
       lines.push(
         `[${date}, ${String(h).padStart(2, "0")}:${String((j * 7) % 60).padStart(2, "0")}] ${name}: ${texts[(i * 31 + j * 9) % texts.length]}`,
       );
     }
   }
   return lines.join("\n");
-}
-export const hourLabel = (h: number) => String(h).padStart(2, "0") + ":00";
-export const fmt = (n: number) => n.toLocaleString("en-US");
-export function paint(
-  c: HTMLCanvasElement,
-  s: ReturnType<typeof stats>,
-  color: string,
-) {
-  c.width = 1080;
-  c.height = 1350;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw Error("Could not render the recap.");
-  ctx.fillStyle = "#191728";
-  ctx.fillRect(0, 0, 1080, 1350);
-  function label(
-    value: string,
-    x: number,
-    y: number,
-    size: number,
-    fill = "#fff",
-  ) {
-    ctx!.fillStyle = fill;
-    ctx!.font = `bold ${size}px Arial,sans-serif`;
-    ctx!.fillText(value, x, y, 920);
-  }
-  label("CHAT REWIND", 72, 110, 32, color);
-  label("Our chat in numbers", 72, 247, 85);
-  label(fmt(s.total), 64, 480, 190, color);
-  label("messages exchanged", 72, 552, 46);
-  label(fmt(s.days.size), 72, 740, 96);
-  label("active days", 72, 800, 36, "#c8c4d8");
-  label(fmt(s.streak), 570, 740, 96);
-  label("day streak", 570, 800, 36, "#c8c4d8");
-  const peak = Math.max(...s.hours);
-  s.hours.forEach((v, i) => {
-    ctx.fillStyle = i === s.peak ? color : "#625777";
-    const h = 8 + (180 * v) / peak;
-    ctx.fillRect(72 + i * 39, 1100 - h, 29, h);
-  });
-  label(hourLabel(s.peak) + " · peak hour", 72, 1184, 44, color);
-  label("chatrewind.deadlymind.com", 72, 1285, 28, "#cdc8db");
 }

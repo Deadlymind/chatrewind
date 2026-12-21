@@ -49,6 +49,16 @@
 .chatrewind .cr-options > span {
   color: var(--accent);
 }
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])
+  .chatrewind :is(.cr-big, .cr-metrics strong, h2[translate="no"], button[translate="no"]) {
+  font-family: "Loadout Script", var(--display);
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])
+  .chatrewind :is(.cr-kicker, .cr-axis, .cr-hourly .row) {
+  font-family: "Loadout Script", var(--mono);
+}
 .chatrewind [role="alert"],
 .chatrewind [role="status"] {
   border-inline-start: 4px solid var(--accent);
@@ -457,6 +467,10 @@ html:not(.dark) .chatrewind .cr-person i {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  html:not([lang="en"]) .chatrewind .cr-options label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
   .chatrewind .cr-options .field {
     font-size: 16px;
