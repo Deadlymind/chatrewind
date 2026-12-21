@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Download,
   Upload,
@@ -17,8 +17,7 @@ import {
 import {
   fmt,
   hourLabel,
-  parse,
-  stats,
+  summarize,
   sampleText,
   paint,
   day,
@@ -26,49 +25,17 @@ import {
   type Person,
 } from "./recap";
 import { download } from "./files";
+import { analyze, type Result } from "./import";
 import "./tool.css";
 const date = (n: number) => new Date(n).toISOString().slice(0, 10);
 const palette = ["#bff16c", "#fcad81", "#b8a1ff", "#ff9ecd", "#7ce2d2"];
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-function analyze(raw: string, sort: Order) {
-  try {
-    return { data: parse(raw, sort), error: "" };
-  } catch (err) {
-    return {
-      data: null,
-      error: err instanceof Error ? err.message : "Could not read messages.",
-    };
-  }
-}
-async function readFile(file: File) {
-  if (file.size > 20 * 1024 * 1024)
-    throw Error(
-      "Use a chat export under 20 MB. Choose “Without media” during export.",
-    );
-  if (!/\.zip$/i.test(file.name)) return file.text();
-  const { unzipSync } = await import("fflate");
-  let bytes = 0;
-  const zip = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (f) => {
-      if (!/\.txt$/i.test(f.name) || f.name.includes("__MACOSX")) return false;
-      bytes += f.originalSize;
-      if (bytes > 20 * 1024 * 1024)
-        throw Error("The text in this archive exceeds 20 MB.");
-      return true;
-    },
-  });
-  const key =
-    Object.keys(zip).find((k) => /_chat\.txt$/i.test(k)) ||
-    Object.keys(zip).sort((a, b) => zip[b].length - zip[a].length)[0];
-  if (!key)
-    throw Error(
-      "No chat text found in that ZIP. Export the chat without media.",
-    );
-  return new TextDecoder().decode(zip[key]);
-}
+const colors = ["Lime", "Peach", "Lavender", "Pink", "Mint"];
+const example = () => summarize(sampleText());
+
 export default function ChatRewind() {
-  const [text, set] = useState(sampleText),
-    [sample, example] = useState(true),
+  const [parsed, set] = useState(example),
+    [source, setSource] = useState<File | null>(null),
     [order, change] = useState<Order>("auto"),
     [year, filter] = useState("All years"),
     [hidden, mask] = useState(true),
@@ -78,60 +45,97 @@ export default function ChatRewind() {
     [expanded, expand] = useState(false),
     [showWords, reveal] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const parsed = useMemo(() => analyze(text, order), [text, order]);
-  const years = useMemo(
-    () =>
-      Array.from(
-        new Set(parsed.data?.messages.map((m) => date(m.date).slice(0, 4))),
-      ),
-    [parsed],
-  );
-  const s = useMemo(
-    () =>
-      stats(
-        (parsed.data?.messages || []).filter(
-          (m) => year === "All years" || date(m.date).startsWith(year),
-        ),
-      ),
-    [parsed, year],
-  );
+  const preview = useRef<HTMLCanvasElement>(null);
+  const worker = useRef<Worker | null>(null);
+  const generation = useRef(0);
+  const sample = !source;
+  const s = parsed.byYear.get(year) ?? parsed.all;
   const list = s.ranked;
+
+  useEffect(() => () => {
+    generation.current++;
+    worker.current?.terminate();
+  }, []);
+  useEffect(() => {
+    try {
+      if (preview.current) paint(preview.current, s, color);
+    } catch {
+      warn("Could not render the recap.");
+    }
+  }, [s, color]);
+
   function alias(p: Person) {
-    return hidden ? "Member " + (list.indexOf(p) + 1) : p.name;
+    return hidden ? <>Member {p.id}</> : <bdi translate="no">{p.name}</bdi>;
   }
   function best(key: keyof Pick<Person, "starts" | "nights" | "emoji">) {
     return list.reduce((a, b) => (a[key] >= b[key] ? a : b));
   }
-  function replace(t: string, exampleData = false) {
-    set(t);
-    example(exampleData);
+  function conceal() {
     mask(true);
+    reveal(false);
+    expand(false);
+    warn("");
+  }
+  function clear() {
+    generation.current++;
+    worker.current?.terminate();
+    worker.current = null;
+    loading(false);
+    conceal();
+    setSource(null);
+    set(example());
     filter("All years");
     change("auto");
-    warn("");
-    expand(false);
-    reveal(false);
   }
-  async function open(f?: File) {
-    if (!f || busy) return;
+  function open(f?: File, sort: Order = "auto") {
+    if (busy || !f) return;
+    const id = ++generation.current;
+    conceal();
     loading(true);
-    try {
-      const raw = await readFile(f);
-      if (!raw.trim()) throw Error("This file is empty.");
-      replace(raw);
-    } catch (e) {
-      warn(e instanceof Error ? e.message : "Choose a WhatsApp text export.");
-    } finally {
+    function finish(result: Result) {
+      if (generation.current !== id) return;
+      worker.current?.terminate();
+      worker.current = null;
       loading(false);
+      if (!result.data) {
+        warn(result.error);
+        return;
+      }
+      set(result.data);
+      setSource(f ?? null);
+      filter("All years");
+      change(sort);
+    }
+    // Retain only the local file handle and aggregate results between imports.
+    const fallback = () => { void analyze(f, sort).then(finish); };
+    try {
+      const job = new Worker(new URL("./worker.ts", import.meta.url));
+      worker.current = job;
+      job.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
+      job.onerror = (event) => {
+        event.preventDefault();
+        job.terminate();
+        if (generation.current === id) fallback();
+      };
+      job.postMessage({ file: f, order: sort });
+    } catch {
+      fallback();
     }
   }
   function save() {
-    const canvas = document.createElement("canvas");
-    paint(canvas, s, color);
-    canvas.toBlob((b) => {
-      if (b) download("chat-rewind.png", b);
-      else warn("Could not render the recap.");
-    });
+    const canvas = preview.current;
+    if (!canvas) return;
+    const id = generation.current;
+    try {
+      paint(canvas, s, color);
+      canvas.toBlob((b) => {
+        if (id !== generation.current) return;
+        if (b) download("chat-rewind.png", b);
+        else warn("Could not render the recap.");
+      });
+    } catch {
+      warn("Could not render the recap.");
+    }
   }
   return (
     <div
@@ -168,12 +172,11 @@ export default function ChatRewind() {
           <Upload />
           {busy ? "Reading…" : "Open chat"}
         </button>
-        {sample ? null : (
+        {sample && !busy ? null : (
           <button
             type="button"
             className="btn"
-            disabled={busy}
-            onClick={() => replace(sampleText(), true)}
+            onClick={clear}
           >
             <Trash2 />
             Clear &amp; use sample
@@ -190,12 +193,14 @@ export default function ChatRewind() {
           <select
             className="field"
             value={order}
+            disabled={busy}
             onChange={(e) => {
-              change(e.target.value as Order);
-              filter("All years");
+              const next = e.target.value as Order;
+              if (source) open(source, next);
+              else change(next);
             }}
           >
-            <option value="auto">Auto</option>
+            <option value="auto">Auto{source && parsed.order !== "auto" && <> · {parsed.order === "mdy" ? "Month first" : "Day first"}</>}</option>
             <option value="dmy">Day first</option>
             <option value="mdy">Month first</option>
           </select>
@@ -204,23 +209,30 @@ export default function ChatRewind() {
           className="field"
           aria-label="Filter by year"
           value={year}
-          onChange={(e) => filter(e.target.value)}
+          disabled={busy}
+          onChange={(e) => {
+            filter(e.target.value);
+            reveal(false);
+            expand(false);
+          }}
         >
-          <option>All years</option>
-          {years.map((y) => (
+          <option value="All years">All years</option>
+          {Array.from(parsed.byYear.keys()).map((y) => (
             <option key={y}>{y}</option>
           ))}
         </select>
-        <button type="button" className="btn" onClick={() => mask(!hidden)}>
+        <button type="button" className="btn" disabled={busy} onClick={() => {
+          mask(!hidden);
+          reveal(false);
+        }}>
           {hidden ? <Eye /> : <EyeOff />}
           {hidden ? "Show names" : "Hide names"}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {parsed.error && <p role="alert">{parsed.error}</p>}
-      {parsed.data && parsed.data.skipped > 0 && (
+      {parsed.skipped > 0 && (
         <p role="status">
-          Skipped {parsed.data.skipped} invalid dates. Try changing the date
+          Skipped {parsed.skipped} invalid dates. Try changing the date
           order.
         </p>
       )}
@@ -264,6 +276,14 @@ export default function ChatRewind() {
                 Peak hour <strong>{hourLabel(s.peak)}</strong> ·{" "}
                 {fmt(s.hours[s.peak])} messages
               </p>
+              <details className="cr-hourly">
+                <summary>Messages by hour</summary>
+                <div className="row">
+                  {s.hours.map((count, hour) => (
+                    <span key={hourLabel(hour)} dir="ltr">{hourLabel(hour)} · {fmt(count)}</span>
+                  ))}
+                </div>
+              </details>
             </section>
             <div className="cr-metrics">
               {[
@@ -271,7 +291,7 @@ export default function ChatRewind() {
                   icon: <Flame />,
                   title: "Longest streak",
                   num: fmt(s.streak),
-                  note: "days in a row · through " + date(s.end * day),
+                  note: <>days in a row · through <bdi>{date(s.end * day)}</bdi></>,
                 },
                 {
                   icon: <Moon />,
@@ -283,13 +303,13 @@ export default function ChatRewind() {
                   icon: <CalendarRange />,
                   title: "Active days",
                   num: fmt(s.days.size),
-                  note: date(s.busiest[0] * day) + " was busiest",
+                  note: <><bdi>{date(s.busiest[0] * day)}</bdi> was busiest</>,
                 },
                 {
                   icon: <Smile />,
                   title: "Emoji count",
                   num: fmt(s.emojiCount),
-                  note: fmt(s.wordCount) + " words exchanged",
+                  note: <><bdi>{fmt(s.wordCount)}</bdi> words exchanged</>,
                 },
               ].map((card) => (
                 <section key={card.title}>
@@ -309,9 +329,9 @@ export default function ChatRewind() {
               <p className="muted">
                 {list.length} participants · share of messages
               </p>
-              <div className="cr-scroll">
-                {list.slice(0, expanded ? 500 : 6).map((p, i) => (
-                  <div key={i} className="cr-person">
+              <section className="cr-scroll" tabIndex={0} aria-label="Who kept it going?">
+                {list.slice(0, expanded ? 500 : 6).map((p) => (
+                  <div key={p.id} className="cr-person">
                     <b>{alias(p)}</b>
                     <span>
                       {fmt(p.count)} · {((100 * p.count) / s.total).toFixed(1)}%
@@ -320,22 +340,23 @@ export default function ChatRewind() {
                       <i
                         style={{
                           width: (100 * p.count) / s.total + "%",
-                          background: palette[i % 5],
+                          background: palette[(p.id - 1) % palette.length],
                         }}
                       />
                     </div>
                   </div>
                 ))}
-              </div>
+              </section>
               {list.length > 6 && (
                 <button
                   type="button"
                   className="btn"
+                  aria-expanded={expanded}
                   onClick={() => expand(!expanded)}
                 >
                   {expanded
                     ? "Show less"
-                    : "Show top " + Math.min(500, list.length)}
+                    : <>Show top {Math.min(500, list.length)}</>}
                 </button>
               )}
               <div className="cr-awards">
@@ -374,7 +395,7 @@ export default function ChatRewind() {
             <div className="stack">
               <section className="panel">
                 <h2>A week in messages</h2>
-                <div className="cr-week">
+                <section className="cr-week" tabIndex={0} aria-label="A week in messages">
                   {s.week.map((v, i) => (
                     <div key={i}>
                       <small>{fmt(v)}</small>
@@ -386,7 +407,7 @@ export default function ChatRewind() {
                       {weekdays[i]}
                     </div>
                   ))}
-                </div>
+                </section>
               </section>
               <section className="panel">
                 <h2>On repeat</h2>
@@ -405,6 +426,8 @@ export default function ChatRewind() {
                 <button
                   type="button"
                   className="btn"
+                  disabled={busy}
+                  aria-expanded={showWords}
                   onClick={() => reveal(!showWords)}
                 >
                   {showWords ? "Hide words" : "Reveal frequent words"}
@@ -413,7 +436,7 @@ export default function ChatRewind() {
                   <div className="row cr-words">
                     {s.words.length
                       ? s.words.map(([w, n]) => (
-                          <span key={w}>
+                          <span translate="no" key={w}>
                             {w} · {fmt(n)}
                           </span>
                         ))
@@ -431,11 +454,12 @@ export default function ChatRewind() {
                 dates stay out.
               </p>
             </div>
+            <canvas className="cr-preview" width={1080} height={1350} ref={preview} role="img" aria-label="Take home a recap" />
             <div className="row">
-              {palette.map((c) => (
+              {palette.map((c, i) => (
                 <button
                   type="button"
-                  aria-label={"Recap colour " + c}
+                  aria-label={"Recap colour " + colors[i]}
                   className="cr-color"
                   key={c}
                   aria-pressed={color === c}
@@ -444,7 +468,7 @@ export default function ChatRewind() {
                 />
               ))}
             </div>
-            <button type="button" className="btn" onClick={save}>
+            <button type="button" className="btn" disabled={busy} onClick={save}>
               <Download />
               Download recap
             </button>

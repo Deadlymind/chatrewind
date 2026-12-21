@@ -1,6 +1,7 @@
 export type Order = "auto" | "dmy" | "mdy";
 export type Message = { date: number; name: string; text: string };
 export type Person = {
+  id: number;
   name: string;
   count: number;
   starts: number;
@@ -11,25 +12,33 @@ export type Person = {
 export const day = 86400000;
 export function parse(text: string, order: Order = "auto") {
   const pattern =
-    /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2}):(\d\d)(?::(\d\d))?(?:\s*([ap])\.?\s*m\.?)?\]?\s*(?:[-–—]\s*)?(.*)$/i;
-  const lines = text
-    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
+    /^\s*\[?(\d{4}|\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{1,2})[,،]?\s+(\d{1,2}):(\d\d)(?::(\d\d))?(?:\s*([ap]\.?\s*m\.?|[صم])(?=[\]\s-]))?\]?\s*(?:[-–—]\s*)?(.*)$/i;
+  const source = text
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]/g, "")
+    .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15))
     .replace(/[\u202f\u00a0]/g, " ")
-    .split(/\r?\n/);
+    .replace(/\r\n?/g, "\n");
+  // Iterate rather than splitting a large file into a second array of strings.
+  const lines = () => source.matchAll(/[^\n]+/g);
   let inferred: Order = order;
   if (order === "auto") {
-    for (const line of lines) {
+    for (const [line] of lines()) {
       const m = pattern.exec(line);
-      if (m && m[1].length < 4 && (+m[1] > 12 || +m[2] > 12)) {
-        inferred = +m[1] > 12 ? "dmy" : "mdy";
-        break;
-      }
+      if (!m || m[1].length === 4 || !m[8].includes(":")) continue;
+      const d = Math.max(+m[1], +m[2]), mo = Math.min(+m[1], +m[2]);
+      const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+      if (d <= 12 || mo < 1 || mo > 12 || y < 1990 || y > 2200 ||
+        new Date(Date.UTC(y, mo - 1, d)).getUTCDate() !== d ||
+        +m[4] > 23 || +m[5] > 59 || +(m[6] || 0) > 59 ||
+        (m[7] && (+m[4] < 1 || +m[4] > 12))) continue;
+      inferred = +m[1] > 12 ? "dmy" : "mdy";
+      break;
     }
   }
   const messages: Message[] = [];
   let last: Message | undefined,
     skipped = 0;
-  for (const line of lines) {
+  for (const [line] of lines()) {
     const m = pattern.exec(line);
     if (!m) {
       if (last && line.trim()) last.text += "\n" + line;
@@ -40,13 +49,13 @@ export function parse(text: string, order: Order = "auto") {
     if (colon <= 0 || colon > 150 || !m[8].slice(0, colon).trim()) continue;
     const iso = m[1].length === 4;
     let y = +(iso ? m[1] : m[3]);
-    if (y < 100) y += 2000;
+    if (!iso && m[3].length === 2) y += 2000;
     const mo = +(iso || inferred !== "mdy" ? m[2] : m[1]),
       d = +(iso ? m[3] : inferred === "mdy" ? m[2] : m[1]),
       hour = +m[4],
       min = +m[5],
       sec = +(m[6] || 0);
-    const h = m[7] ? (hour % 12) + (m[7].toLowerCase() === "p" ? 12 : 0) : hour;
+    const h = m[7] ? (hour % 12) + (/[pم]/i.test(m[7]) ? 12 : 0) : hour;
     const date = Date.UTC(y, mo - 1, d, h, min, sec);
     if (
       y < 1990 ||
@@ -80,10 +89,17 @@ export function parse(text: string, order: Order = "auto") {
 function add<T>(map: Map<T, number>, key: T) {
   map.set(key, (map.get(key) || 0) + 1);
 }
-function top<T>(map: Map<T, number>, limit: number) {
-  return Array.from(map)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit);
+function top<T>(map: Map<T, number>, limit: number, min = 1) {
+  const result: [T, number][] = [];
+  for (const entry of map) {
+    if (entry[1] < min) continue;
+    let pos = result.length;
+    while (pos && result[pos - 1][1] < entry[1]) pos--;
+    if (pos >= limit) continue;
+    result.splice(pos, 0, entry);
+    if (result.length > limit) result.pop();
+  }
+  return result;
 }
 const stop = new Set(
   "the and for that was are have this but with you your can will just not what how yes here there all okay from would very too its our out now one more let about got been then they que por los las les des une dans est sur pour".split(
@@ -91,8 +107,9 @@ const stop = new Set(
   ),
 );
 const emoji =
-  /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\uFE0E]?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*/gu;
-export function stats(messages: Message[]) {
+  /[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\uFE0E]?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*/gu;
+const word = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
+export function stats(messages: Message[], ids = new Map<string, number>()) {
   const people = new Map<string, Person>(),
     emojis = new Map<string, number>(),
     words = new Map<string, number>(),
@@ -108,6 +125,7 @@ export function stats(messages: Message[]) {
       hour = date.getUTCHours(),
       key = Math.floor(m.date / day);
     const person = people.get(m.name) || {
+      id: ids.get(m.name) ?? people.size + 1,
       name: m.name,
       count: 0,
       starts: 0,
@@ -126,18 +144,18 @@ export function stats(messages: Message[]) {
     week[(date.getUTCDay() + 6) % 7]++;
     add(days, key);
     const clean = m.text.replace(
-      /https?:\/\/\S+|<?(?:media|image|video|audio|sticker|document|gif|contact card) omitted>?|(?:<attached:.*?>)|this message was deleted/gi,
+      /(?:https?:\/\/|www\.)\S+|(?:^|\s)\S{1,128}@[^\s@]{1,255}\.\S+|<?(?:media|image|video|audio|sticker|document|gif|contact card) omitted>?|<attached:[^<>\n]*>|(?:this message was deleted|you deleted this message)/gi,
       " ",
     );
-    const tokens =
-      clean.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || [];
-    wordCount += tokens.length;
-    person.words += tokens.length;
-    for (const w of tokens)
-      if (w.length > 2 && w.length < 32 && !stop.has(w) && !/^\d+$/.test(w))
+    for (const [w] of clean.toLowerCase().matchAll(word)) {
+      if (w.includes("\u20e3")) continue;
+      wordCount++;
+      person.words++;
+      if (w.length > 2 && w.length < 32 && !stop.has(w) && !/\p{N}/u.test(w))
         add(words, w);
-    for (const mark of clean.match(emoji) || []) {
-      add(emojis, mark);
+    }
+    for (const [mark] of clean.matchAll(emoji)) {
+      if (mark.length <= 64) add(emojis, mark);
       person.emoji++;
       emojiCount++;
     }
@@ -156,6 +174,10 @@ export function stats(messages: Message[]) {
     }
   }
   const ranked = Array.from(people.values()).sort((a, b) => b.count - a.count);
+  // Keep participant name fragments out of the optional vocabulary panel.
+  for (const name of (ids.size ? ids : people).keys()) {
+    for (const [part] of name.toLowerCase().matchAll(word)) words.delete(part);
+  }
   return {
     total: messages.length,
     ranked,
@@ -167,7 +189,7 @@ export function stats(messages: Message[]) {
     end,
     wordCount,
     emojiCount,
-    words: top(words, 12),
+    words: top(words, 12, 2),
     emojis: top(emojis, 8),
     busiest: top(days, 1)[0],
     peak: hours.indexOf(Math.max(...hours)),
@@ -175,6 +197,28 @@ export function stats(messages: Message[]) {
     last: messages.at(-1)?.date,
   };
 }
+export function summarize(raw: string, order: Order = "auto") {
+  const parsed = parse(raw, order);
+  const all = stats(parsed.messages);
+  const byYear = new Map<string, typeof all>();
+  const ids = new Map(all.ranked.map((person, i) => {
+    person.id = i + 1;
+    return [person.name, person.id] as const;
+  }));
+  // Messages are sorted. Slice at year boundaries without formatting every date.
+  let start = 0;
+  while (start < parsed.messages.length) {
+    const year = new Date(parsed.messages[start].date).getUTCFullYear();
+    const next = Date.UTC(year + 1, 0, 1);
+    let end = start + 1;
+    while (end < parsed.messages.length && parsed.messages[end].date < next) end++;
+    byYear.set(String(year), end === all.total && start === 0
+      ? all : stats(parsed.messages.slice(start, end), ids));
+    start = end;
+  }
+  return { all, byYear, skipped: parsed.skipped, order: parsed.order };
+}
+
 export function sampleText() {
   const lines: string[] = [];
   const texts = [
@@ -221,7 +265,7 @@ export function paint(
   c.width = 1080;
   c.height = 1350;
   const ctx = c.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) throw Error("Could not render the recap.");
   ctx.fillStyle = "#191728";
   ctx.fillRect(0, 0, 1080, 1350);
   function label(

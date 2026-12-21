@@ -1,12 +1,22 @@
 .chatrewind {
-  padding-block: 30px;
+  padding-block: clamp(16px, 2.5vw, 30px);
   grid-template-columns: 100%;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .chatrewind .cr-head > div,
-.chatrewind .cr-options > span,
-.chatrewind .cr-save > div:first-child {
-  margin-right: auto;
+.chatrewind .cr-options > span {
+  margin-inline-end: auto;
+}
+.chatrewind .cr-head > div {
+  flex: 1 1 24rem;
+}
+.chatrewind .btn,
+.chatrewind .field {
+  min-height: 44px;
+}
+.chatrewind .btn.primary {
+  padding-inline: 22px;
 }
 .chatrewind .cr-head p,
 .chatrewind .cr-save p {
@@ -32,21 +42,59 @@
 .chatrewind .cr-options .field {
   width: auto;
 }
+.chatrewind .cr-options label {
+  min-width: 0;
+  max-width: 100%;
+}
 .chatrewind .cr-options > span {
   color: var(--accent);
 }
+.chatrewind [role="alert"],
+.chatrewind [role="status"] {
+  border-inline-start: 4px solid var(--accent);
+  background: var(--soft);
+  padding: 12px 16px;
+  border-radius: 6px;
+}
+.chatrewind [role="alert"] {
+  border-color: #dc6154;
+  background: color-mix(in srgb, #dc6154 10%, var(--panel));
+}
 .chatrewind .cr-instructions {
-  font-size: 13px;
-  max-width: 90ch;
+  max-width: 78ch;
   color: var(--muted);
+  margin-block: -8px;
+}
+.chatrewind summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.chatrewind .cr-instructions summary {
+  color: var(--accent);
+}
+.chatrewind summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .chatrewind .cr-instructions p {
-  padding: 8px 0;
+  line-height: 1.65;
+  padding-block-end: 12px;
 }
 .chatrewind .cr-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   gap: 16px;
+}
+.chatrewind .cr-grid > .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chatrewind .cr-grid > *,
+.chatrewind .cr-grid .panel,
+.chatrewind .cr-metrics section {
+  min-width: 0;
 }
 .chatrewind .cr-feature,
 .chatrewind .cr-save {
@@ -64,6 +112,8 @@
 .chatrewind .cr-kicker {
   font: 13px var(--mono);
   color: #d8d1ea;
+  direction: ltr;
+  align-self: flex-start;
 }
 .chatrewind .cr-big {
   font: 700 clamp(46px, 7vw, 104px)/1 var(--display);
@@ -85,10 +135,11 @@
 .chatrewind .cr-hist {
   height: 95px;
   margin-top: auto;
+  direction: ltr;
 }
 .chatrewind .cr-hist i {
   display: block;
-  background: #79699b;
+  background: #9080b3;
   flex: 1;
   border-radius: 6px 6px 2px 2px;
 }
@@ -96,14 +147,61 @@
   background: #bff16c;
 }
 .chatrewind .cr-axis {
-  display: flex;
-  justify-content: space-between;
+  direction: ltr;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: clamp(3px, 0.55vw, 9px);
   color: #cec8df;
-  font: 11px var(--mono);
-  margin: 8px 0 20px;
+  font: 12px var(--mono);
+  margin: 8px 0 16px;
+}
+.chatrewind .cr-axis span {
+  white-space: nowrap;
+  justify-self: center;
+}
+.chatrewind .cr-axis span:first-child {
+  justify-self: start;
+}
+.chatrewind .cr-axis span:nth-child(2) {
+  grid-column: 7;
+}
+.chatrewind .cr-axis span:nth-child(3) {
+  grid-column: 13;
+}
+.chatrewind .cr-axis span:nth-child(4) {
+  grid-column: 19;
+}
+.chatrewind .cr-axis span:last-child {
+  grid-column: 24;
+  justify-self: end;
 }
 .chatrewind .cr-feature strong {
   color: #bff16c;
+}
+.chatrewind .cr-hourly {
+  margin-block: 4px -10px;
+}
+.chatrewind .cr-hourly summary {
+  color: #e6dfff;
+}
+.chatrewind .cr-hourly summary:focus-visible,
+.chatrewind .cr-save :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.chatrewind .cr-hourly .row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+  direction: ltr;
+  font: 13px/1.4 var(--mono);
+}
+.chatrewind .cr-hourly span {
+  background: #ffffff12;
+  border-radius: 6px;
+  padding: 6px;
+  text-align: center;
 }
 .chatrewind .cr-metrics {
   display: grid;
@@ -138,6 +236,7 @@
 }
 .chatrewind .cr-metrics p {
   font-size: 13px;
+  text-wrap: pretty;
 }
 .chatrewind .cr-team p,
 .chatrewind .cr-person {
@@ -146,9 +245,19 @@
 }
 .chatrewind .cr-person {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   gap: 8px;
   overflow-wrap: anywhere;
+}
+.chatrewind .cr-person span,
+.chatrewind .cr-week small {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+.chatrewind .cr-person b,
+.chatrewind .cr-awards b,
+.chatrewind .cr-words span {
+  unicode-bidi: plaintext;
 }
 .chatrewind .cr-person div {
   grid-column: 1/-1;
@@ -158,13 +267,18 @@
 .chatrewind .cr-person i {
   display: block;
   height: 10px;
+  min-width: 2px;
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px #22142413;
+}
+html:not(.dark) .chatrewind .cr-person i {
+  filter: saturate(1.25) brightness(0.6);
 }
 .chatrewind .cr-scroll {
   max-height: 355px;
   overflow: auto;
-  margin: 12px auto;
+  margin: 12px 0;
+  padding-inline-end: 6px;
 }
 .chatrewind .cr-awards {
   border-top: 1px solid var(--line);
@@ -178,7 +292,9 @@
   overflow-wrap: anywhere;
 }
 .chatrewind .cr-awards b {
-  margin-left: auto;
+  margin-inline-start: auto;
+  text-align: end;
+  max-width: 100%;
 }
 .chatrewind .cr-awards svg {
   color: var(--accent);
@@ -186,6 +302,8 @@
 .chatrewind .cr-week {
   margin-top: 20px;
   gap: 6px;
+  overflow-x: auto;
+  overflow-wrap: normal;
 }
 .chatrewind .cr-week div {
   display: grid;
@@ -194,6 +312,11 @@
   font-size: 12px;
   gap: 8px;
 }
+.chatrewind .cr-week small {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .chatrewind .cr-week i {
   display: block;
   background: var(--accent);
@@ -201,11 +324,16 @@
 }
 .chatrewind .cr-emojis {
   margin: 16px 0;
+  gap: 8px;
 }
 .chatrewind .cr-emojis span {
   text-align: center;
   font-size: 24px;
-  min-width: 43px;
+  min-width: 48px;
+  flex: 1 0 auto;
+  padding: 6px 4px;
+  background: var(--bg);
+  border-radius: 10px;
 }
 .chatrewind .cr-emojis small {
   display: block;
@@ -222,19 +350,73 @@
   overflow-wrap: anywhere;
 }
 .chatrewind .cr-save {
-  gap: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 18px 32px;
+}
+.chatrewind .cr-save > :not(.cr-preview) {
+  grid-column: 1;
+}
+.chatrewind .cr-preview {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  width: clamp(176px, 16vw, 230px);
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #ffffff40;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #0003;
+}
+.chatrewind .cr-save > .btn {
+  justify-self: start;
+  background: white;
+  color: #1b1929;
+  padding-inline: 20px;
+}
+.chatrewind .cr-save > .btn:not(:disabled):hover {
+  color: #1b1929;
+  border-color: #d8d1ea;
+  background: #e8e0ff;
 }
 .chatrewind .cr-save p {
   color: #d6cde6;
+  max-width: 56ch;
 }
 .chatrewind .cr-color {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
+  display: grid;
+  place-items: center;
 }
-.chatrewind .cr-color[aria-pressed="true"] {
-  outline: 2px solid white;
-  outline-offset: 3px;
+.chatrewind .cr-color:hover {
+  box-shadow: 0 0 0 3px #ffffff70;
+}
+.chatrewind .cr-color[aria-pressed="true"]::after {
+  content: "";
+  width: 9px;
+  height: 17px;
+  border: solid #1b1929;
+  border-width: 0 3px 3px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+@media (forced-colors: active) {
+  .chatrewind .cr-person i,
+  .chatrewind .cr-hist i,
+  .chatrewind .cr-week i {
+    background: CanvasText !important;
+    filter: none !important;
+  }
+  .chatrewind .cr-hist .cr-peak {
+    background: Highlight !important;
+  }
+  .chatrewind .cr-color {
+    forced-color-adjust: none;
+  }
+  .chatrewind .cr-color:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 @media (max-width: 850px) {
   .chatrewind .cr-grid {
@@ -242,9 +424,6 @@
   }
   .chatrewind .cr-metrics section {
     min-height: 148px;
-  }
-  .chatrewind .cr-week {
-    overflow: auto;
   }
   .chatrewind .cr-options > span {
     width: 100%;
@@ -254,5 +433,85 @@
   }
   .chatrewind .cr-metrics {
     gap: 10px;
+  }
+}
+@media (max-width: 640px) {
+  .chatrewind .cr-head > div {
+    flex-basis: 100%;
+  }
+  .chatrewind .cr-head .btn {
+    flex: 1 1 8rem;
+  }
+  .chatrewind .panel {
+    padding: 15px;
+  }
+  .chatrewind .cr-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chatrewind .cr-options > span,
+  .chatrewind .cr-options label {
+    grid-column: 1 / -1;
+  }
+  .chatrewind .cr-options label {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .chatrewind .cr-options .field {
+    font-size: 16px;
+    width: 100%;
+    padding-inline: 6px;
+  }
+  .chatrewind .cr-options > .btn {
+    padding-inline: 6px;
+  }
+  .chatrewind .cr-big {
+    margin-top: 16px;
+    font-size: clamp(44px, 14vw, 70px);
+  }
+  .chatrewind .cr-feature h2 {
+    font-size: 21px;
+    margin-bottom: 20px;
+  }
+  .chatrewind .cr-metrics section {
+    padding: 14px;
+    border-radius: 16px;
+    justify-content: start;
+  }
+  .chatrewind .cr-metrics strong {
+    font-size: clamp(26px, 7.8vw, 38px);
+  }
+  .chatrewind .cr-week {
+    gap: 4px;
+  }
+  .chatrewind .cr-emojis span {
+    flex-basis: 20%;
+  }
+  .chatrewind .cr-save {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .chatrewind .cr-preview {
+    grid-area: auto;
+    width: min(68vw, 254px);
+  }
+  .chatrewind .cr-save > .row {
+    gap: 8px;
+    justify-content: center;
+  }
+  .chatrewind .cr-save > .btn {
+    justify-self: stretch;
+  }
+}
+@media (max-width: 365px) {
+  .chatrewind .cr-options,
+  .chatrewind .cr-options label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .chatrewind .cr-axis {
+    font-size: 11px;
   }
 }
