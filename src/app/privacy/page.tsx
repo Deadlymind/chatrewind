@@ -8,7 +8,7 @@ export default function Page() {
     <article className="text-page">
       <header className="text-head">
         <h1>Your chat goes nowhere</h1>
-        <p>ChatRewind is a page that reads a file. The file is not sent anywhere, because there is nowhere to send it to. You can check that: open the page, turn off your connection, and then open a chat.</p>
+        <p>ChatRewind is a page that reads a file. The file is not sent anywhere, because there is nowhere to send it to. You can check that: go to “Rewind a chat”, wait a few seconds, turn off your connection, and then open your file.</p>
       </header>
       <dl className="answers">
         <div>

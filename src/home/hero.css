@@ -117,6 +117,16 @@
   }
 }
 
+/* On a low one the headline is a single line, so that the whole poster comes into sight. */
+@media (min-width: 641px) and (max-width: 980px) and (max-height: 819px) {
+  .hero h1 {
+    font-size: min(6.1vw, 56px);
+  }
+  .hero-why {
+    min-height: 8.4em;
+  }
+}
+
 /* On a phone the pieces are put in a new order: the tape first, the reading below it. */
 @media (max-width: 640px) {
   .hero {

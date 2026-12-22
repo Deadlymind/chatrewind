@@ -807,6 +807,20 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  // The privacy page asks people to try exactly this.
+  test("a chat is opened, measured and saved", async ({ page, context }) => {
+    await page.goto("/editor/");
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await openChat(page, chatOf(90));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    const { name, data } = await saved(page, () => page.getByRole("button", { name: "Save this poster" }).click());
+    expect([name, data.readUInt32BE(16)]).toEqual(["The whole tape.png", 1080]);
+  });
+});
+
 test("an address without a page shows the way back", async ({ page }) => {
   const response = await page.goto("/a/tape/that/never/was/");
   expect(response?.status()).toBe(404);
@@ -827,13 +841,15 @@ test("a cut from the front page arrives in another language too", async ({ page 
 
 test("other sizes, themes and languages", async ({ page }) => {
   test.setTimeout(120_000);
-  for (const [width, height] of [[1024, 768], [900, 700], [768, 1024], [1280, 720], [1920, 1080], [360, 740]]) {
+  for (const [width, height] of [[1024, 768], [900, 700], [800, 600], [768, 1024], [1280, 720], [1920, 1080], [360, 740]]) {
     await page.setViewportSize({ width, height });
     for (const [route, name] of [["/", "home"], ["/editor/?poster=hour", "editor"]]) {
       await page.goto(route);
       await settle(page, 1300);
-      await shoot(page, `app-${name}-${width}`);
+      await shoot(page, `app-${name}-${width}`, height < 700);
       expect(await overflow(page), `${name} at ${width}`).toEqual([]);
+      // However low the window is, some of the posters in the list can be seen and chosen.
+      if (name === "editor") expect((await page.locator(".order").boundingBox())?.height, `list at ${width}`).toBeGreaterThan(100);
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
