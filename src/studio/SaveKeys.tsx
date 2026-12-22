@@ -54,6 +54,8 @@ type Props = {
 /** Everything that leaves the page, always in this place. */
 export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt, makeFile, storePeople, storeDays, signed, setSigned }: Props) {
   const open = readable.names + readable.words > 0;
+  const nothing = count ? undefined : t("There is no poster on the tape.");
+  const busy = drawn !== undefined;
   return (
     <div className="save">
       <p className="save-check" role="status" data-open={open || undefined}>
@@ -65,11 +67,11 @@ export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt
           <Download size={20} aria-hidden="true" />
           Save this poster
         </button>
-        <button type="button" className="key save-all" onClick={storeAll} disabled={drawn !== undefined || !count} data-user-content="">
+        <button type="button" className="key save-all" onClick={storeAll} aria-disabled={busy || !count} title={nothing} data-user-content="">
           <Images size={20} aria-hidden="true" />
           {drawn === undefined ? t("Save all as ZIP") : t("Drawing {number} of {total}", { number: Math.min(count, drawn + 1), total: count })}
         </button>
-        <button type="button" className="key square save-play" onClick={play} disabled={!count} aria-label={t("Play in full screen")} title={t("Play in full screen")}>
+        <button type="button" className="key square save-play" onClick={play} aria-disabled={!count} aria-label={t("Play in full screen")} title={nothing ?? t("Play in full screen")}>
           <Maximize size={20} aria-hidden="true" />
         </button>
         <Menu className="key square save-more" name={t("More ways to save")} label={<Ellipsis size={22} aria-hidden="true" />}>
@@ -77,7 +79,7 @@ export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt
             <Copy size={18} aria-hidden="true" />
             Copy this poster
           </button>
-          <button type="button" className="menu-item only-phone" onClick={storeAll} disabled={drawn !== undefined || !count}>
+          <button type="button" className="menu-item only-phone" onClick={storeAll} aria-disabled={busy || !count} title={nothing}>
             <Images size={18} aria-hidden="true" />
             Save all as ZIP
           </button>

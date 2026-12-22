@@ -39,14 +39,20 @@ const edited = /\s*<(?:this message was edited|se editó este mensaje\.?|diese n
 /** iPhones put their own sign, U+200E, in front of everything that no person typed. */
 const sign = "\u200e";
 const editedMarked = /(?<=\S)\s*\u200e<[^<>:\d]{5,60}>$/;
+/** The same without the sign, in whatever language: several words, or letters beyond ASCII, in brackets at the very end. */
+const editedAnywhere = /(?<=\S)\s+<(?=[^<>]*[\s\u0080-\uffff])[^<>:\d\n]{5,60}>$/;
 /** iPhone: <attached: 00000012-PHOTO-….jpg>. Android: IMG-20250312-WA0001.jpg (file attached) */
 const attachedInBrackets = /<[^<>:]{3,30}:\s?([^<>]+\.\w{1,5})>/;
 const attachedInWords = /^([^\n()]{1,200}\.\w{1,5}) \([^()\n]{3,40}\)(?:\n|$)/;
+/** "See you at 7.30 (or later)" looks the same, but no file is called like that. */
+const fileEnding = /\.(?:jpe?g|png|heic|heif|avif|bmp|gif|webp|mp4|mov|3gp|mkv|webm|avi|opus|ogg|m4a|mp3|aac|amr|wav|vcf|pdf|docx?|xlsx?|pptx?|txt|csv|zip|rar|7z|apk|ics|epub|pages|numbers|key|od[tsp]|rtf|json|html?|gpx|kml|svg)$/i;
 const omittedInBrackets = /^<[^<>\n]{3,60}>$/;
 const omittedInWords = /^(?:image|video|audio|sticker|gif|document|contact card) omitted$/i;
 const missed = /^missed (?:voice|video|group) call$/i;
 const place = /^(?:location|ubicación|standort|position|posizione|localização|konum|местоположение|位置情報|位置|위치)[^\n]{0,4}https?:\/\/(?:maps\.google|www\.google|goo\.gl|maps\.app)/i;
-const poll = /^(?:poll|encuesta|sondage|umfrage|sondaggio|enquete|anket|опрос|опитування|アンケート|投票|투표):/i;
+const poll = /^(?:poll|encuesta|sondage|umfrage|sondaggio|enquete|anket|опрос|опитування|アンケート|投票|투표)\s?[:：]/i;
+/** "OPTION: Rome (3 votes)" */
+const pollAnswer = /^[^:：\n]{2,24}[:：]\s?(.+) \(\d[^()\n]{0,24}\)$/gm;
 const wordFor = (text: string): Kind | undefined => byWord.find(([pattern]) => pattern.test(text))?.[1];
 
 /**
@@ -54,15 +60,17 @@ const wordFor = (text: string): Kind | undefined => byWord.find(([pattern]) => p
  * signs still in it. A notice of the app, such as "Ada changed the group icon", is undefined.
  */
 export function sort(raw: string): { kind: Kind; text: string } | undefined {
-  const plain = bare(raw.replace(editedMarked, "")).replace(edited, "").trim();
-  const file = attachedInBrackets.exec(plain) ?? attachedInWords.exec(plain);
+  const plain = bare(raw.replace(editedMarked, "")).replace(edited, "").replace(editedAnywhere, "").trim();
+  const inWords = attachedInWords.exec(plain);
+  const file = attachedInBrackets.exec(plain) ?? (inWords && (raw.startsWith(sign) || fileEnding.test(inWords[1])) ? inWords : null);
   if (file) return { kind: kindOfFile(file[1].trim()), text: plain.replace(file[0], "").trim() };
   if (plain.length > 200) return { kind: "text", text: plain };
-  if (omittedInBrackets.test(plain)) return { kind: wordFor(plain) ?? "media", text: "" };
+  // Android writes "null" where it has no words for what was sent.
+  if (omittedInBrackets.test(plain) || plain === "null") return { kind: wordFor(plain) ?? "media", text: "" };
   if (omittedInWords.test(plain)) return { kind: wordFor(plain) ?? "media", text: "" };
   if (deleted.test(plain)) return { kind: "deleted", text: "" };
   if (place.test(plain)) return { kind: "place", text: "" };
-  if (poll.test(plain)) return { kind: "poll", text: plain.replace(/^[^:]*:/, "").trim() };
+  if (poll.test(plain)) return { kind: "poll", text: plain.replace(/^[^:：]*[:：]/, "").replace(pollAnswer, "$1").trim() };
   if (missed.test(plain)) return { kind: "call", text: "" };
   const last = raw.lastIndexOf(sign);
   if (last < 0) return { kind: "text", text: plain };

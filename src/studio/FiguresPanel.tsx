@@ -47,7 +47,7 @@ export function FiguresPanel({ figures, contents, look, track, day, colours, com
             <BookOpenText size={18} aria-hidden="true" />
             Read this day
           </button>
-          <button type="button" className="key slim" onClick={() => cutHere(day)} disabled={day <= figures.first}>
+          <button type="button" className="key slim" onClick={() => cutHere(day)} disabled={day <= figures.first} title={day <= figures.first ? t("Nothing was written before the first day.") : undefined}>
             <Scissors size={18} aria-hidden="true" />
             Cut the tape here
           </button>

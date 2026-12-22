@@ -199,7 +199,9 @@
 }
 
 /* The keys of the deck. */
+/* The tape runs from left to right in every language, and so do its keys. */
 .transport {
+  direction: ltr;
   display: inline-flex;
   gap: 4px;
   min-width: 0;

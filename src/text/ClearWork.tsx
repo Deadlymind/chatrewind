@@ -2,22 +2,27 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "@/i18n";
-import { readKey, removeKey, toast } from "@/kit";
+import { asideOf, readKey, removeKeys, toast } from "@/kit";
 import { arrangementKey, chatKey } from "@/studio/keep";
 import { useLocale } from "@/use-locale";
+
+/** Each with the version of another tab, which is put aside next to it. */
+const chats = [chatKey, asideOf(chatKey)];
+const orders = [arrangementKey, asideOf(arrangementKey)];
+const holds = async (keys: string[]): Promise<boolean> => (await Promise.all(keys.map((key) => readKey(key)))).some((found) => found !== undefined);
 
 /** Says what is kept from earlier visits, and throws it away. */
 export function ClearWork() {
   useLocale();
   const [kept, setKept] = useState<{ chat: boolean; order: boolean }>();
-  const look = () => Promise.all([readKey(chatKey), readKey(arrangementKey)]).then(([chat, order]) => setKept({ chat: chat !== undefined, order: order !== undefined }));
+  const look = () => Promise.all([holds(chats), holds(orders)]).then(([chat, order]) => setKept({ chat, order }));
   useEffect(() => {
     // A browser that refuses to store anything has nothing to clear.
     look().catch(() => setKept({ chat: false, order: false }));
   }, []);
   const clear = async () => {
     try {
-      await Promise.all([removeKey(chatKey), removeKey(arrangementKey)]);
+      await removeKeys([...chats, ...orders]);
       await look();
       toast.success(t("Cleared the saved work"));
     } catch {

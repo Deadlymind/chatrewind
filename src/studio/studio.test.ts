@@ -3,7 +3,7 @@ import { DAY } from "@/engine/clock";
 import { schemeNames } from "@/posters/palette";
 import { type TrackId, trackIds } from "@/posters/scenes";
 import { mixColours, move, naturalOrder, plain, readArrangement, runningOrder } from "./arrangement";
-import { daysOfPeriod, firstPeriod, lastYears, sidesOf } from "./period";
+import { daysOfPeriod, firstPeriod, fitting, lastYears, sidesOf } from "./period";
 
 const day = (text: string) => Date.parse(text) / DAY;
 const stops = (["night", "silence", "hour", "total"] as TrackId[]).map((track, index) => ({ track, place: index * 10 + 0.5 }));
@@ -72,6 +72,17 @@ describe("the period", () => {
     expect(sidesOf({ kind: "cut", day: 40 }, days, days)?.[1].first).toBe(15);
     expect(sidesOf({ kind: "years", first: 2023, second: 2024 }, days, all)?.map(({ first }) => first)).toEqual([day("2023-01-01"), day("2024-01-01")]);
     expect(sidesOf({ kind: "halves" }, { first: 10, last: 10 }, days)).toBeUndefined();
+  });
+  test("what was asked for before stays as long as the chat has it", () => {
+    const contents = { ...all, years: [[2022, 3], [2023, 9], [2024, 9], [2025, 4]] as [number, number][] };
+    const [years, cut] = [{ kind: "years" as const, first: 2023, second: 2024 }, { kind: "cut" as const, day: day("2024-02-29") }];
+    expect(fitting({}, contents)).toEqual({ period: "last", compare: { kind: "halves" } });
+    expect(fitting({ period: 2024, compare: cut }, contents)).toEqual({ period: 2024, compare: cut });
+    expect(fitting({ period: 2024, compare: cut }, contents).compare).toBe(cut);
+    // The same chat with its dates read the other way round has only one year, and no such day.
+    const short = { first: day("2025-01-02"), last: day("2025-01-12"), years: [[2025, 25]] as [number, number][] };
+    expect(fitting({ period: 2024, compare: years }, short)).toEqual({ period: "all", compare: { kind: "halves" } });
+    expect(fitting({ period: "last", compare: cut }, short)).toEqual({ period: "all", compare: { kind: "halves" } });
   });
   test("offers the last two years with messages", () => {
     expect(lastYears({ years: [[2020, 5], [2022, 1], [2025, 9]] })).toEqual({ first: 2022, second: 2025 });

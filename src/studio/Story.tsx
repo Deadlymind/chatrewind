@@ -116,10 +116,11 @@ export function Story({ posters, start, close }: { posters: readonly Shown[]; st
       <div className="story-poster">
         <Poster scene={poster.scene} label={`${poster.title}: ${poster.says}`} />
       </div>
-      <button type="button" className="story-side before" aria-label={t("Previous poster")} disabled={at === 0} onClick={() => go(at - 1)}>
+      {/* Not switched off at the ends, or the focus would be lost and the arrow keys with it. */}
+      <button type="button" className="story-side before" aria-label={t("Previous poster")} aria-disabled={at === 0} onClick={() => go(at - 1)}>
         <ChevronLeft size={34} aria-hidden="true" />
       </button>
-      <button type="button" className="story-side after" aria-label={t("Next poster")} disabled={at === last} onClick={() => go(at + 1)}>
+      <button type="button" className="story-side after" aria-label={t("Next poster")} aria-disabled={at === last} onClick={() => go(at + 1)}>
         <ChevronRight size={34} aria-hidden="true" />
       </button>
       <div className="story-keys">

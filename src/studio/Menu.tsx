@@ -25,7 +25,20 @@ export function Menu({ label, name, className = "key", children }: { label: Reac
       <button ref={button} type="button" className={className} popoverTarget={id} aria-label={name}>
         {label}
       </button>
-      <div ref={sheet} id={id} popover="auto" className="menu" onBeforeToggle={(event) => (event.newState === "open" ? place() : undefined)}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keys inside answer the keyboard by themselves */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only listens to the keys inside */}
+      <div
+        ref={sheet}
+        id={id}
+        popover="auto"
+        className="menu"
+        onBeforeToggle={(event) => (event.newState === "open" ? place() : undefined)}
+        onClick={(event) => {
+          // Something was chosen and is being done. A key that opens another sheet keeps this one open.
+          const chosen = event.target instanceof Element ? event.target.closest("button") : null;
+          if (chosen && !chosen.popoverTargetElement) sheet.current?.hidePopover();
+        }}
+      >
         {children}
       </div>
     </>

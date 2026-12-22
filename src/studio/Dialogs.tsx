@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ColumnRole, Columns } from "@/engine/types";
 import type { Choice } from "@/engine/telegram";
 import { plural, t } from "@/i18n";
@@ -9,7 +9,8 @@ import type { Figures } from "@/posters/scenes";
 /** A question that has to be answered or put away. */
 function Card({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // It is closed while it is still on the page: only then the browser gives the focus back to the key that opened it.
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!element?.open) element?.showModal();
     return () => element?.close();

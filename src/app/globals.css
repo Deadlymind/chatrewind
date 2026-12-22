@@ -186,11 +186,11 @@ summary {
     box-shadow 0.09s,
     background-color 0.15s;
 }
-.key:hover:not(:disabled) {
+.key:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--key) 88%, var(--sky));
 }
-.key:active:not(:disabled),
-.key[aria-pressed="true"] {
+.key:active:not(:disabled, [aria-disabled="true"]),
+.key[data-down] {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--key-side);
 }
@@ -210,7 +210,7 @@ summary {
   padding: 10px 28px 9px;
   font-size: 19px;
 }
-.key:disabled {
+.key:is(:disabled, [aria-disabled="true"]) {
   color: var(--muted);
   cursor: not-allowed;
   box-shadow: 0 4px 0 var(--key-side);
@@ -218,6 +218,13 @@ summary {
 }
 .key > svg {
   flex: none;
+}
+
+/* Messages stand in the lower corner: in the middle they would cover the place where the tape is read. */
+@media (min-width: 760px) {
+  body .k-toasts {
+    align-items: flex-start;
+  }
 }
 
 .poster {

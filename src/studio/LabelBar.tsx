@@ -6,7 +6,7 @@ import { plural, t } from "@/i18n";
 import * as say from "@/posters/say";
 import type { Figures } from "@/posters/scenes";
 import { Menu } from "./Menu";
-import type { Period } from "./period";
+import { isLong, type Period } from "./period";
 import { Switch } from "./Switch";
 
 export type Seen = { names: boolean; words: boolean; dates: boolean };
@@ -36,14 +36,17 @@ type Props = {
 };
 type History = { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
 
-/** Back and forward again. On a phone they stand beside the poster, where there is room for them. */
+/**
+ * Back and forward again. On a phone they stand beside the poster, where there is room for them.
+ * With nothing left to undo a key stays where it is, or the keyboard would lose its place.
+ */
 export function HistoryKeys({ history, className }: { history: History; className: string }) {
   return (
     <>
-      <button type="button" className={`key square undo ${className}`} aria-label={t("Undo")} disabled={!history.canUndo} onClick={history.undo}>
+      <button type="button" className={`key square undo ${className}`} aria-label={t("Undo")} aria-disabled={!history.canUndo} title={history.canUndo ? undefined : t("There is nothing to undo.")} onClick={history.undo}>
         <Undo2 size={20} aria-hidden="true" />
       </button>
-      <button type="button" className={`key square redo ${className}`} aria-label={t("Redo")} disabled={!history.canRedo} onClick={history.redo}>
+      <button type="button" className={`key square redo ${className}`} aria-label={t("Redo")} aria-disabled={!history.canRedo} title={history.canRedo ? undefined : t("There is nothing to redo.")} onClick={history.redo}>
         <Redo2 size={20} aria-hidden="true" />
       </button>
     </>
@@ -52,7 +55,7 @@ export function HistoryKeys({ history, className }: { history: History; classNam
 
 /** The label of the cassette: what is on it, what of it may be seen, and how it was read. */
 export function LabelBar({ contents, figures, sample, period, choosePeriod, seen, see, order, chooseOrder, askColumns, keep, setKeep, pick, eject, history }: Props) {
-  const long = contents.last - contents.first > 380;
+  const long = isLong(contents);
   const facts = [
     plural(figures.total, "{number} message", "{number} messages", { number: say.number(figures.total) }),
     plural(figures.people.length, "{number} person", "{number} people", { number: say.number(figures.people.length) }),

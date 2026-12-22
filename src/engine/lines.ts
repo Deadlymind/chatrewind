@@ -46,12 +46,14 @@ function finish(pieces: Piece[], notices: number, source: Source, order: Order, 
   return { source, entries, notices: unsigned, skipped, order: used, sure: guess.sure || order !== "auto" };
 }
 
+/** More than two words that no name has: "changed the subject to". */
+const isSentence = (name: string): boolean => (name.match(/(?:^|\s)\p{Ll}{2,}/gu)?.length ?? 0) > 2;
 /** "Ada changed the subject to “Trip: Rome”" looks like a message from a person with a very long name. */
 function withoutNotices(found: Found): Found {
   const counts = new Map<string, number>();
   for (const { name } of found.entries) counts.set(name, (counts.get(name) ?? 0) + 1);
   const names = [...counts.keys()];
-  const wrong = new Set(names.filter((name) => (counts.get(name) ?? 0) <= 3 && name.length > 18 && (/["“«„]/.test(name) || names.some((other) => other !== name && name.startsWith(`${other} `) && name.length > other.length + 12))));
+  const wrong = new Set(names.filter((name) => (counts.get(name) ?? 0) <= 3 && name.length > 18 && (/["“«„]|\shttps?$/.test(name) || (isSentence(name) && names.some((other) => other !== name && name.startsWith(`${other} `))))));
   if (!wrong.size) return found;
   const entries = found.entries.filter((entry) => !wrong.has(entry.name));
   return { ...found, entries, notices: found.notices + found.entries.length - entries.length };

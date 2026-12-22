@@ -45,5 +45,18 @@ export function telling(word: string): boolean {
   return word.length > 2 && !/^(?:a*(?:ha)+h?|(?:he)+h?|(?:hi)+h?|(?:ja)+j?|(?:je)+|(?:ha)+|lo+l|lmao|rofl|mdr|k{3,}|w{3,}|[ха]{3,}|[хе]{3,}|(.)\1+)$/.test(word);
 }
 
-/** Small letters without accents, for searching. */
-export const fold = (text: string): string => (/^[\u0000-\u007f]*$/.test(text) ? text.toLowerCase() : text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase());
+/** Letters that no table takes apart, and the curly apostrophe that phones write for a straight one. */
+const plainLetters: Record<string, string> = { "’": "'", "‘": "'", ß: "ss", ı: "i", ł: "l", đ: "d", ø: "o", æ: "ae", œ: "oe" };
+/**
+ * Small letters without accents, for searching. Only the accents of Latin, Greek, Cyrillic, Hebrew and
+ * Arabic are left out: in Hindi, Bengali or Japanese the signs around a letter make it another one.
+ */
+export const fold = (text: string): string =>
+  /^[\u0000-\u007f]*$/.test(text)
+    ? text.toLowerCase()
+    : text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f\u0591-\u05c7\u064b-\u065f\u0670]/g, "")
+        .normalize("NFC")
+        .toLowerCase()
+        .replace(/[’‘ßıłđøæœ]/g, (letter) => plainLetters[letter]);

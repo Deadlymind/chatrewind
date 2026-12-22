@@ -65,8 +65,51 @@ describe("WhatsApp", () => {
     ["Spanish", "13/3/25, 9:05 p. m. - Luis: hola", "2025-03-13T21:05", "Luis"],
     ["Greek", "13/3/25, 9:05 μ.μ. - Νίκος: γεια", "2025-03-13T21:05", "Νίκος"],
     ["Persian", "۱۳/۳/۲۰۲۵، ۹:۰۵ ب.ظ. - سارا: سلام", "2025-03-13T21:05", "سارا"],
+    ["Bulgarian", "13.03.25 г., 21:05 ч. - Иво: здрасти", "2025-03-13T21:05", "Иво"],
+    ["Marathi", "13/3/25, 9:05 म.उ. - आशा: हो", "2025-03-13T21:05", "आशा"],
+    ["Tamil", "13/3/25, பிற்பகல் 9:05 - மாலா: ஆம்", "2025-03-13T21:05", "மாலா"],
+    ["Czech", "13.03.25, 9:05 odp. - Eva: ahoj", "2025-03-13T21:05", "Eva"],
+    ["Albanian", "13.3.25, 9:05 MD - Mira: po", "2025-03-13T21:05", "Mira"],
   ])("reads the way %s phones write a time", (_, line, at, name) => {
     expect(lines(open(line))[0].slice(0, 2)).toEqual([at, name]);
+  });
+
+  test("a name that begins like the word for the afternoon stays a name", () => {
+    expect(lines(open("13/03/25 09:05 MD Rahman: hello\n14/03/25 09:05 Sa: yes")).map(([at, name]) => [at, name])).toEqual([
+      ["2025-03-13T09:05", "MD Rahman"],
+      ["2025-03-14T09:05", "Sa"],
+    ]);
+  });
+
+  test("a sentence with brackets is no attachment, and the end of an edited message is no text", () => {
+    const chat = open(
+      ["See you at 7.30 (or a bit later)", "Look at booking.com (cheap)", "Plan for Rome.pdf (Datei angehängt)", "IMG-20250313-WA0001.jpg (Datei angehängt)\nThe view", "geldim <Bu mesaj düzenlendi>", "a <b> and <strong>", "null"]
+        .map((text, minute) => `13/3/25, 9:0${minute} - Luis: ${text}`)
+        .join("\n"),
+    );
+    expect(chat.messages.map(({ kind, text }) => [kind, text])).toEqual([
+      ["text", "See you at 7.30 (or a bit later)"],
+      ["text", "Look at booking.com (cheap)"],
+      ["file", ""],
+      ["photo", "The view"],
+      ["text", "geldim"],
+      ["text", "a <b> and <strong>"],
+      ["media", ""],
+    ]);
+  });
+
+  test("a poll is its question and its answers", () => {
+    const chat = open("13/3/25, 9:05 - Luis: POLL:\nWhere to?\nOPTION: Rome (3 votes)\nOPTION: Paris: the north (1 vote)");
+    expect([chat.messages[0].kind, chat.messages[0].text]).toEqual(["poll", "Where to?\nRome\nParis: the north"]);
+  });
+
+  test("a notice with a colon is nobody, a long name is somebody", () => {
+    const chat = open(
+      ["Maria: one", "Maria: two", 'Maria changed the group name from "Trip: Rome" to "Trip: Paris"', "Maria Fernanda González de la Torre: hello", "Maria turned on the approval of new members: ask an admin"]
+        .map((rest, minute) => `13/3/25, 9:0${minute} - ${rest}`)
+        .join("\n"),
+    );
+    expect([chat.people, chat.notices]).toEqual([["Maria", "Maria Fernanda González de la Torre"], 2]);
   });
 
   test("tells attachments from words", () => {
@@ -125,6 +168,12 @@ describe("other apps", () => {
       ],
     });
     expect(open(account, "result.json", { order: "auto", pick: 1 }).title).toBe("Bakers");
+  });
+
+  test("Telegram: two people with the same name are two", () => {
+    const from = (id: number, name: string) => ({ id, type: "message", date: `2025-03-12T14:0${id}:00`, from: name, from_id: `user${id % 3}`, text: "x" });
+    const chat = open(JSON.stringify({ name: "Hikers", type: "private_group", messages: [from(0, "Ada"), from(1, "Ada"), from(2, "Bob"), from(3, "Ada"), from(4, "Ada"), from(6, "Ada")] }), "result.json");
+    expect(chat.messages.map(({ who }) => chat.people[who])).toEqual(["Ada", "Ada (2)", "Bob", "Ada", "Ada (2)", "Ada"]);
   });
 
   test("Messenger: mends the broken letters of the export", () => {
@@ -202,6 +251,16 @@ describe("tables", () => {
     expect(new Date(chat.messages[0].at).toISOString()).toBe("2025-03-12T00:00:00.000Z");
   });
 
+  test("reads the dates of Google Chat, and what WhatsApp writes for attachments", () => {
+    const record = (date: string, name: string, text: string) => ({ creator: { name, user_type: "Human" }, created_date: date, text });
+    const chat = open(JSON.stringify({ messages: [record("Tuesday, December 31, 2024 at 11:59:07 PM UTC", "Ada", "happy new year soon"), record("Wednesday, January 1, 2025 at 12:00:01 AM UTC", "Bob", "and there it is"), record("Wednesday, January 1, 2025 at 12:01:00 AM UTC", "Ada", "<Media omitted>")] }), "messages.json");
+    expect(lines(chat)).toEqual([
+      ["2024-12-31T23:59", "Ada", "text", "happy new year soon"],
+      ["2025-01-01T00:00", "Bob", "text", "and there it is"],
+      ["2025-01-01T00:01", "Ada", "media", ""],
+    ]);
+  });
+
   test("shows its columns when they are not clear", () => {
     const found = problem(() => open("a,b,c\n1,2,3\n4,5,6\n7,8,9", "numbers.csv"));
     expect(found.columns?.sample).toHaveLength(4);
@@ -236,6 +295,9 @@ describe("files", () => {
   test("counts once what stands in two exports of the same chat", async () => {
     const opened = await openFiles([file("a.txt", chat), file("b.txt", `${chat}\n[26.09.2025, 12:03:00] Sal: more`)], auto);
     expect("chat" in opened && opened.chat.messages.length).toBe(3);
+    // Somebody sent the same twice within a minute: that stands twice in each of the files.
+    const twice = await openFiles([file("a.txt", `${chat}\n[25.09.2025, 12:03:00] Sal: ok`), file("b.txt", `${chat}\n[25.09.2025, 12:03:00] Sal: ok`)], auto);
+    expect("chat" in twice && twice.chat.messages.length).toBe(3);
   });
 
   test("says what is wrong", async () => {

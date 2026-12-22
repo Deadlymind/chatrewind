@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 import { DAY, dayOf } from "./clock";
 import { barSize, compare, cutAt, daysOf, find, halvesOf, spansOf } from "./findings";
 import { assemble, readText } from "./open";
-import { search, placeAt, read } from "./search";
+import { marksOf, placeAt, read, search } from "./search";
 import { cell, daysTable, peopleTable } from "./tables";
 import type { Chat } from "./types";
-import { telling, wordsOf } from "./words";
+import { fold, telling, wordsOf } from "./words";
 
 function open(text: string): Chat {
   const found = readText("chat.txt", text, { order: "auto" });
@@ -130,6 +130,12 @@ describe("searching", () => {
       [day("2025-03-02"), 1],
       [day("2025-03-09"), 1],
     ]);
+  });
+  test("signs that make another letter count, and it does not matter how an apostrophe was written", () => {
+    expect([fold("Straße"), fold("Łódź"), fold("don’t"), fold("Ёлка"), fold("Đi")]).toEqual(["strasse", "lodz", "don't", "елка", "di"]);
+    expect(fold("がき")).not.toBe(fold("かき"));
+    expect(fold("पानी")).not.toBe(fold("पान"));
+    expect(marksOf("Auf der Straße", ["strasse"])).toEqual([[8, 14]]);
   });
   test("wants every word, or a phrase in quotation marks", () => {
     expect([search(chat, "tea cafe", all).total, search(chat, '"cafe is"', all).total, search(chat, "“tea cafe”", all).total, search(chat, "  ", all).total]).toEqual([1, 1, 0, 0]);

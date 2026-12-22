@@ -1,5 +1,5 @@
-// Holds one chat and answers questions about it. Runs in the worker, or on the page where a
-// browser has none.
+// Holds one chat and answers questions about it. It runs in the worker, so that long work never
+// holds up the page.
 import { yearOf } from "./clock";
 import { compare, daysOf, find } from "./findings";
 import { openFiles } from "./open";

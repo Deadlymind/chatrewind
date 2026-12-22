@@ -32,6 +32,8 @@ export function RunningOrder({ figures, look, order, arranged, off, colours, cur
   useFinger(list, onTheGrip);
   const [drag, setDrag] = useState<{ id: TrackId; to: number }>();
   const shown = drag ? move(order, drag.id, drag.to) : order;
+  /** Says where a poster has gone, for people who hear the page. */
+  const [placed, setPlaced] = useState("");
 
   const grab = (event: PointerEvent<HTMLButtonElement>, id: TrackId) => {
     if (event.button) return;
@@ -51,11 +53,17 @@ export function RunningOrder({ figures, look, order, arranged, off, colours, cur
     if (drag && drag.to !== order.indexOf(drag.id)) reorder(move(order, drag.id, drag.to));
     setDrag(undefined);
   };
+  const step = (id: TrackId, by: 1 | -1) => {
+    const to = order.indexOf(id) + by;
+    if (to < 0 || to >= order.length) return;
+    reorder(move(order, id, to));
+    setPlaced(t("“{title}” is now number {number} of {total}", { title: tracks[id].title(figures), number: to + 1, total: order.length }));
+  };
   const press = (event: KeyboardEvent, id: TrackId) => {
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-    if (!step) return;
+    const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : undefined;
+    if (!by) return;
     event.preventDefault();
-    reorder(move(order, id, order.indexOf(id) + step));
+    step(id, by);
   };
 
   return (
@@ -77,10 +85,10 @@ export function RunningOrder({ figures, look, order, arranged, off, colours, cur
               </button>
               {current === id && on ? (
                 <span className="order-steps">
-                  <button type="button" aria-label={t("Move “{title}” up", { title })} disabled={shown[0] === id} onClick={() => reorder(move(order, id, order.indexOf(id) - 1))}>
+                  <button type="button" aria-label={t("Move “{title}” up", { title })} aria-disabled={shown[0] === id} onClick={() => step(id, -1)}>
                     <ChevronUp size={18} aria-hidden="true" />
                   </button>
-                  <button type="button" aria-label={t("Move “{title}” down", { title })} disabled={shown[shown.length - 1] === id} onClick={() => reorder(move(order, id, order.indexOf(id) + 1))}>
+                  <button type="button" aria-label={t("Move “{title}” down", { title })} aria-disabled={shown[shown.length - 1] === id} onClick={() => step(id, 1)}>
                     <ChevronDown size={18} aria-hidden="true" />
                   </button>
                 </span>
@@ -97,10 +105,13 @@ export function RunningOrder({ figures, look, order, arranged, off, colours, cur
           <Shuffle size={18} aria-hidden="true" />
           Mix the colours
         </button>
-        <button type="button" className="key slim" disabled={!arranged} title={arranged ? undefined : t("The posters are in the order of the tape.")} onClick={() => reorder(undefined)}>
+        <button type="button" className="key slim" aria-disabled={!arranged} title={arranged ? undefined : t("The posters are in the order of the tape.")} onClick={() => arranged && reorder(undefined)}>
           Tape order
         </button>
       </div>
+      <p className="hidden-text" role="status" data-user-content="">
+        {placed}
+      </p>
     </section>
   );
 }

@@ -13,7 +13,7 @@ import { daysTable, peopleTable } from "@/engine/tables";
 import type { Order } from "@/engine/types";
 import { takeFiles } from "@/handover";
 import { plural, rtl, t } from "@/i18n";
-import { copy, fileName, save, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
+import { copy, type Draft, fileName, save, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { paintAll, paintPoster } from "@/posters/print";
 import * as say from "@/posters/say";
 import { draw, drawDay, formats, type Look, readable, type TrackId, trackIds, whoIs } from "@/posters/scenes";
@@ -36,6 +36,7 @@ import "./studio.css";
 
 type Work = Arrangement & { nicknames: Record<number, string> };
 type Kept = Loaded & { period: Period; compare: Compare; nicknames: Record<number, string> };
+const isSame = (a: Kept, b: Kept): boolean => a.files === b.files && a.way === b.way && a.period === b.period && a.compare === b.compare && a.nicknames === b.nicknames;
 type Tab = "order" | "figures" | "messages";
 const covered: Seen = { names: false, words: false, dates: true };
 
@@ -147,29 +148,44 @@ export function Studio({ english }: { english: Sample }) {
 
   /* The chat comes in. */
   const claimed = useRef(false);
-  const kept = useMemo<Kept | null>(() => (keep && chat ? { files: chat.files, way: chat.way, period, compare, nicknames } : null), [keep, chat, period, compare, nicknames]);
-  const drafts = useDraft<Kept>(chatKey, kept, (value) => {
-    // A file that was just handed over goes before the one from last time.
-    if (claimed.current) return;
+  /** The work as it is now. Reading a file takes a while, and what is changed meanwhile stays. */
+  const latest = useRef(work.value);
+  useEffect(() => {
+    latest.current = work.value;
+  });
+  /** Goes on from here, with nothing to undo. */
+  const restart = (change: Partial<Work>) => {
+    latest.current = { ...latest.current, ...change };
+    work.reset(latest.current);
+  };
+  const now = useMemo<Kept | null>(() => (keep && chat ? { files: chat.files, way: chat.way, period, compare, nicknames } : null), [keep, chat, period, compare, nicknames]);
+  /** What came back from an earlier visit. As long as nothing in it changes, it is not written again. */
+  const [restored, setRestored] = useState<Kept>();
+  if (restored && (!keep || (now && !isSame(now, restored)))) setRestored(undefined);
+  const drafts: Draft = useDraft<Kept>(chatKey, restored ? null : now, (value) => {
+    // A file that was just handed over goes before the one from last time. Later on somebody asks for it: the chat of another tab.
+    if (claimed.current && !drafts.ready) return;
     claimed.current = true;
     setKeep(true);
-    void bring(value, value);
+    void bring(value, value).then((opened) => opened && setRestored(value));
   });
   const arrangement = useMemo<Arrangement>(() => ({ order: arranged, off, colours, format, signed }), [arranged, off, colours, format, signed]);
   const [touched, setTouched] = useState(false);
   if (!touched && (work.canUndo || work.canRedo)) setTouched(true);
   useDraft<unknown>(arrangementKey, touched ? arrangement : null, (stored) => {
     setTouched(true);
-    work.reset({ ...readArrangement(stored), nicknames: {} });
+    restart({ order: undefined, ...readArrangement(stored) });
   });
 
-  const bring = async (loaded: Loaded, before?: Pick<Kept, "period" | "compare" | "nicknames">): Promise<boolean> => {
+  /** Puts a chat on the tape. `before` is what is known of it from earlier; `same` says that it is there already and is only read in another way. */
+  const bring = async (loaded: Loaded, before: Partial<Pick<Kept, "period" | "compare" | "nicknames">> = {}, same = false): Promise<boolean> => {
     claimed.current = true;
     const opened = await tape.open(loaded, before);
     if (!opened) return false;
-    work.reset({ ...work.value, nicknames: before?.nicknames ?? {} });
-    see((now) => ({ ...covered, dates: now.dates }));
     setHits(undefined);
+    if (same) return true;
+    restart({ nicknames: before.nicknames ?? {} });
+    see((now) => ({ ...covered, dates: now.dates }));
     setTab("order");
     return true;
   };
@@ -181,13 +197,13 @@ export function Studio({ english }: { english: Sample }) {
   };
   const takeFrom = (files: File[]) => void take({ files, way: { order: "auto" } });
   const intake = useIntake({ accept: accepted, multiple: true, dropText: t("Drop the chat to rewind it"), onFiles: takeFrom });
-  const again = (way: Partial<Loaded["way"]>) => chat && void bring({ files: chat.files, way: { ...chat.way, ...way } }, { period, compare, nicknames });
+  const again = (way: Partial<Loaded["way"]>) => chat && void bring({ files: chat.files, way: { ...chat.way, ...way } }, { period, compare }, true);
   const eject = () => {
     setKeep(false);
     void drafts.forget();
     tape.eject();
     see(covered);
-    work.reset({ ...work.value, nicknames: {} });
+    restart({ nicknames: {} });
   };
   useEffect(() => {
     if (!keep || !drafts.refused) return;
@@ -233,6 +249,7 @@ export function Studio({ english }: { english: Sample }) {
   // The name of a chat is often the name of a person: it goes into a file name only with the names.
   const together = seen.names && contents.title ? contents.title : t("Posters");
   const storeAll = async () => {
+    if (drawn !== undefined || !sequence.length) return;
     setDrawn(0);
     try {
       save(
@@ -256,6 +273,7 @@ export function Studio({ english }: { english: Sample }) {
     );
   const storeDays = () => table(daysTable(figures, [t("Day"), t("Messages")]), t("Messages of each day"));
   const play = async () => {
+    if (!sequence.length) return;
     const at = Math.max(0, sequence.findIndex(({ track }) => track === current?.track));
     // The whole screen where the browser gives it. Where it does not, the story covers the window.
     const whole = document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => undefined);

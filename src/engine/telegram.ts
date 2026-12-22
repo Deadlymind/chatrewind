@@ -38,6 +38,19 @@ export function readTelegram(data: unknown, pick?: number): Reading | undefined 
   if (!isObject(data)) return undefined;
   const chat = pick === undefined ? data : chatsIn(data)[pick];
   if (!isObject(chat) || !messagesIn(chat).some((message) => isObject(message) && "date" in message && ("from_id" in message || "actor_id" in message))) return undefined;
+  // Two people in a group may have the same name. The second one gets a number behind it.
+  const names = new Map<string, string>();
+  const taken = new Map<string, number>();
+  const nameOf = ({ from, from_id: id }: Loose): string => {
+    const plain = word(from).trim() || word(id) || "?";
+    const key = word(id) || plain;
+    const known = names.get(key);
+    if (known) return known;
+    const count = (taken.get(plain) ?? 0) + 1;
+    taken.set(plain, count);
+    names.set(key, count > 1 ? `${plain} (${count})` : plain);
+    return names.get(key) ?? plain;
+  };
   const entries: Entry[] = [];
   let notices = 0;
   let skipped = 0;
@@ -54,7 +67,7 @@ export function readTelegram(data: unknown, pick?: number): Reading | undefined 
       continue;
     }
     const kind = kindOf(message);
-    entries.push({ at, name: word(message.from).trim() || word(message.from_id) || "?", text: kind === "poll" && isObject(message.poll) ? word(message.poll.question) : textOf(message.text), kind });
+    entries.push({ at, name: nameOf(message), text: kind === "poll" && isObject(message.poll) ? word(message.poll.question) : textOf(message.text), kind });
   }
   return { title: word(chat.name), source: "telegram", entries, notices, skipped, sure: true };
 }

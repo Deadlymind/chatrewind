@@ -1,4 +1,5 @@
 // Chats that come as a table or as a list of records: the columns are recognised by what is in them.
+import { sort } from "./kinds";
 import { clockOf, momentOf, orderOf, readMoment, type Stamp } from "./stamp";
 import type { ColumnRole, Columns, DayOrder, Entry, Order, Reading } from "./types";
 
@@ -114,13 +115,16 @@ export function readTable(rows: string[][], order: Order, chosen?: ColumnRole[])
   const used: DayOrder = order === "auto" ? guessed.order : order;
   const entries: Entry[] = [];
   let skipped = 0;
+  let notices = 0;
   body.forEach((row, index) => {
     const moment = moments[index];
     const at = moment && ("at" in moment ? moment.at : momentOf(moment, used));
+    const said = sort(text < 0 ? "" : (row[text] ?? ""));
     if (at === undefined) skipped += 1;
-    else entries.push({ at, name: (name < 0 ? "" : (row[name] ?? "")).trim() || "?", text: text < 0 ? "" : (row[text] ?? "").trim(), kind: "text" });
+    else if (!said) notices += 1;
+    else entries.push({ at, name: (name < 0 ? "" : (row[name] ?? "")).trim() || "?", ...said });
   });
-  return { source: "table", entries, notices: 0, skipped, order: used, sure: guessed.sure || order !== "auto", columns };
+  return { source: "table", entries, notices, skipped, order: used, sure: guessed.sure || order !== "auto", columns };
 }
 
 /** Records from a JSON file as rows, with inner fields as "author.name". */

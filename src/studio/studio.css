@@ -126,7 +126,7 @@
 :root.dark .card .key:not(.main) {
   --key: #323a77;
 }
-.only-phone {
+button.only-phone {
   display: none;
 }
 
@@ -480,11 +480,11 @@
   background: none;
   color: var(--muted);
 }
-.order-steps button:hover:not(:disabled),
+.order-steps button:hover:not([aria-disabled="true"]),
 .order-grip:hover {
   color: var(--ink);
 }
-.order-steps button:disabled {
+.order-steps button[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }
@@ -872,8 +872,12 @@
   font-weight: 600;
   text-align: start;
 }
-.menu-item:hover:not(:disabled) {
+.menu-item:hover:not([aria-disabled="true"]) {
   background: var(--ground);
+}
+.menu-item[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 .menu-item svg {
   flex: none;
@@ -1053,6 +1057,10 @@
 .story-bar span::before {
   opacity: 0.3;
 }
+/* The one on show is recognised when nothing runs, too. */
+.story-bar [data-now]::before {
+  opacity: 0.6;
+}
 .story-bar span::after {
   transform: scaleX(0);
   transform-origin: 0 50%;
@@ -1083,7 +1091,7 @@
   grid-area: after;
   justify-items: start;
 }
-.story-side:disabled {
+.story-side[aria-disabled="true"] {
   opacity: 0.3;
   cursor: default;
 }
@@ -1237,6 +1245,10 @@
 
 /* One column on a phone: the poster and its tape first, the saving always at hand. */
 @media (max-width: 759px) {
+  /* Messages stand above the keys for saving. */
+  html:has(.studio) {
+    --k-toast-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
   .studio {
     display: flex;
     flex-direction: column;
@@ -1325,7 +1337,7 @@
   .leaf.after {
     margin-left: 7px;
   }
-  .only-phone {
+  button.only-phone {
     display: flex;
   }
   /* Back and forward stand in the upper corners, over the keys that leaf. */

@@ -68,6 +68,18 @@ test.describe("the front page", () => {
     expect(problems).toEqual([]);
   });
 
+  test("behind the last good part comes the first one again", async ({ page }) => {
+    await page.goto("/");
+    await settle(page, 1500);
+    await tape(page).focus();
+    await page.keyboard.press("End");
+    await expect(tape(page)).toHaveAttribute("aria-valuetext", /The whole tape/);
+    await page.getByRole("button", { name: "Next good part" }).click();
+    await expect(tape(page)).toHaveAttribute("aria-valuetext", /(?:January|February|March) 2025/);
+    await page.getByRole("button", { name: "Previous good part" }).click();
+    await expect(tape(page)).toHaveAttribute("aria-valuetext", /The whole tape/);
+  });
+
   test("the workspace begins where the tape was left", async ({ page }) => {
     await page.goto("/");
     await settle(page, 1500);
@@ -146,6 +158,9 @@ test.describe("the workspace", () => {
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.locator('.rise[data-track="emoji"]')).toHaveCount(1);
     await page.getByRole("button", { name: "Redo" }).click();
+    // With nothing left to redo the key says so, and the keyboard keeps its place.
+    await expect(page.getByRole("button", { name: "Redo" })).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByRole("button", { name: "Redo" })).toBeFocused();
 
     await row(page, "silence").getByRole("button", { name: /The longest silence/ }).first().click();
     await expect(current(page)).toHaveAttribute("data-track", "silence");
@@ -156,6 +171,8 @@ test.describe("the workspace", () => {
     const { name, data } = await saved(page, () => page.keyboard.press("ControlOrMeta+s"));
     expect(name).toBe("The longest silence.png");
     expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1080, 1080]);
+    await page.waitForTimeout(400);
+    await shoot(page, "app-saved");
 
     await page.waitForTimeout(1200);
     await page.reload();
@@ -221,6 +238,7 @@ test.describe("the workspace", () => {
     await dialog.getByLabel("Quentin").fill("The birthday child");
     await shoot(page, "app-nicknames");
     await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "Write nicknames" })).toBeFocused();
     await expect(stage).toContainText("The birthday child");
     await expect(stage).not.toContainText("Quentin");
 
@@ -253,6 +271,8 @@ test.describe("the workspace", () => {
 
     await openChat(page, chatOf(40));
     await expect(title).toHaveText("Surprise for Quentin");
+    // What was arranged comes back together with the chat.
+    await page.getByRole("button", { name: "Square" }).click();
     await page.getByRole("button", { name: "About this chat" }).click();
     await shoot(page, "app-about-the-chat");
     await page.getByRole("checkbox", { name: /Keep this chat on this device/ }).check();
@@ -263,16 +283,52 @@ test.describe("the workspace", () => {
     await page.waitForTimeout(1200);
     await page.reload();
     await expect(title).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(1200);
     await page.goto("/privacy/");
     await expect(page.getByText("A chat is kept on this device.")).toBeVisible();
     await page.goto("/editor/");
     await expect(title).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "About this chat" }).click();
     await page.getByRole("button", { name: "Take the chat out" }).click();
     await expect(title).toHaveText(club ?? "");
     await page.reload();
     await settle(page);
     await expect(title).toHaveText(club ?? "");
+  });
+
+  test("two tabs keep two chats, the next visit offers both, and the privacy page clears both", async ({ page, context }) => {
+    const title = (one: Page) => one.getByRole("heading", { level: 1 });
+    const other = await context.newPage();
+    for (const [one, file] of [[page, chatOf(40)], [other, { ...chatOf(30), name: "WhatsApp Chat with Bakers.txt" }]] as const) {
+      await one.goto("/editor/");
+      await settle(one, 1200);
+      await openChat(one, file);
+    }
+    await expect(title(page)).toHaveText("Surprise for Quentin");
+    await expect(title(other)).toHaveText("Bakers");
+    for (const one of [page, other]) {
+      await one.bringToFront();
+      await one.getByRole("button", { name: "About this chat" }).click();
+      await one.getByRole("checkbox", { name: /Keep this chat on this device/ }).check();
+      await one.waitForTimeout(1200);
+    }
+    await other.close();
+    await page.reload();
+    await expect(title(page)).toHaveText("Bakers");
+    await page.getByRole("button", { name: "Show the other one" }).click();
+    await expect(title(page)).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("button", { name: "Switch back" })).toBeVisible();
+    await shoot(page, "app-two-tabs");
+    await page.goto("/privacy/");
+    await expect(page.getByText("A chat is kept on this device.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear saved work" }).click();
+    await expect(page.getByText("Nothing is kept on this device.")).toBeVisible();
+    await page.goto("/editor/");
+    await settle(page, 1200);
+    await expect(title(page)).not.toHaveText(/Bakers|Quentin/);
+    await expect(page.getByRole("button", { name: "Show the other one" })).toHaveCount(0);
   });
 
   test("the tape goes round the whole screen as a story", async ({ page }) => {
@@ -291,6 +347,15 @@ test.describe("the workspace", () => {
     await page.keyboard.press("Space");
     await expect(story.getByRole("button", { name: "Play" })).toBeVisible();
     expect(await serious(page)).toEqual([]);
+    // At the last poster the key for the next one stays, and the arrows go on working.
+    const next = story.getByRole("button", { name: "Next poster" });
+    for (let presses = 0; presses < 7; presses += 1) await next.click();
+    await expect(story.getByText("12 of 12")).toBeVisible();
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(story.getByText("11 of 12")).toBeVisible();
+    for (let presses = 0; presses < 6; presses += 1) await page.keyboard.press("ArrowLeft");
+    await expect(story.getByText("5 of 12")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(story).toBeHidden();
     // The tape stands where the story was left.
@@ -347,11 +412,14 @@ test.describe("the workspace", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
     await page.getByRole("button", { name: "More ways to save" }).click();
     await shoot(page, "app-more-ways");
+    await expect(page.getByRole("button", { name: "Save all as ZIP" })).toHaveCount(1);
     const { name, data } = await saved(page, () => page.getByRole("button", { name: "Figures of each person as CSV" }).click());
     const lines = data.toString("utf8").replace("\ufeff", "").trim().split("\r\n");
     expect(name).toBe("Figures of each person.csv");
     expect([lines.length, lines[0].split(",")[1], lines[1].split(",")[0]]).toEqual([4, "Messages", "Member 1"]);
     expect(data.toString("utf8")).not.toContain("Quentin");
+    // Something was chosen: the menu goes away.
+    await expect(page.getByRole("button", { name: "Figures of each person as CSV" })).toBeHidden();
   });
 
   test("two halves, two years or a day of one's own are compared", async ({ page }) => {
@@ -372,6 +440,13 @@ test.describe("the workspace", () => {
     await shoot(page, "app-two-parts");
     await page.getByLabel("Period").selectOption("2024");
     await expect(page.locator(".label-facts")).toContainText("2024");
+    // The label with the choice of a period finds room on smaller screens too.
+    for (const [width, height] of [[1024, 768], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(700);
+      await shoot(page, `app-years-${width}`);
+      expect(await overflow(page), `years at ${width}`).toEqual([]);
+    }
   });
 
   test("a date that can be read in two ways is asked about", async ({ page }) => {
@@ -570,6 +645,11 @@ test.describe("on a phone", () => {
     await expect(save).toBeInViewport();
     const { data } = await saved(page, () => save.click());
     expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1080, 1080]);
+    // The message stands above the keys, not on them.
+    const [message, key] = [await page.locator(".k-toast").last().boundingBox(), await save.boundingBox()];
+    expect((message?.y ?? 9999) + (message?.height ?? 0)).toBeLessThanOrEqual(key?.y ?? 0);
+    await page.waitForTimeout(400);
+    await shoot(page, "app-phone-saved");
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
 
@@ -710,5 +790,16 @@ test("other sizes, themes and languages", async ({ page }) => {
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
     await settle(page, 2500);
     await shoot(page, `app-home-${language}`);
+  }
+  // The language with the longest words and the one that runs from the right, on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const language of ["ar", "de"]) {
+    for (const [route, name] of [["/", "home"], ["/editor/", "editor"]]) {
+      await page.goto(`${route}?lang=${language}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
+      await settle(page, 1600);
+      await shoot(page, `app-${name}-phone-${language}`, true);
+      expect(await overflow(page), `${name} on a phone in ${language}`).toEqual([]);
+    }
   }
 });

@@ -86,6 +86,7 @@ function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Fi
   const count = figures.perDay[day] ?? 0;
   const make = () => paintPoster(poster ? poster.scene : drawDay(figures, look, figures.first + day));
   const store = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       save(await make(), fileName(poster ? poster.title : say.date(figures.first + day), "png"));
@@ -101,7 +102,7 @@ function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Fi
         <Counter winder={winder} />
         <Transport winder={winder} />
       </div>
-      <button type="button" className="key hero-save" onClick={store} disabled={busy}>
+      <button type="button" className="key hero-save" onClick={store} aria-disabled={busy}>
         <Download size={19} aria-hidden="true" />
         Save this poster
       </button>
@@ -111,7 +112,7 @@ function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Fi
           {poster
             ? tracks[poster.track].means(figures)
             : count
-              ? plural(count, "One message, and nothing to put on a poster. Wind on.", "{number} messages, and nothing to put on a poster. Wind on.", { number: say.number(count) })
+              ? plural(count, "One message. Wind on to the next good part.", "{number} messages. Wind on to the next good part.", { number: say.number(count) })
               : t("Nobody wrote anything. That happens too.")}
         </p>
       </div>

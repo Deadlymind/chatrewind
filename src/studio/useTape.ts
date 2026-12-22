@@ -10,7 +10,7 @@ import { type ColumnRole, type Columns, label, type Order, ReadError } from "@/e
 import type { Figures } from "@/posters/scenes";
 import type { Sample } from "@/sample-days";
 import { useSample } from "@/sample-hook";
-import { type Compare, daysOfPeriod, firstPeriod, type Period, sidesOf } from "./period";
+import { type Compare, daysOfPeriod, fitting, type Measured, type Period, sidesOf } from "./period";
 
 type Way = { order: Order; columns?: ColumnRole[]; pick?: number };
 export type Loaded = { files: File[]; way: Way };
@@ -18,7 +18,6 @@ type Busy = { doing: "reading" | "measuring"; done?: number };
 type Problem = { text: string; columns?: Columns; loaded: Loaded };
 
 type Chat = Loaded & { contents: Contents; figures: Figures };
-type Measured = { period: Period; compare: Compare };
 const whole: Measured = { period: "all", compare: { kind: "halves" } };
 const problemOf = (error: unknown, loaded: Loaded): Problem => ({
   text: error instanceof ReadError ? error.text : label("The chat could not be read. Try a smaller part of it."),
@@ -79,7 +78,7 @@ export function useTape(english: Sample) {
         setChoices({ ...loaded, list: answer.choices });
         return undefined;
       }
-      const next: Measured = { period: wanted.period ?? firstPeriod(answer), compare: wanted.compare ?? whole.compare };
+      const next = fitting(wanted, answer);
       const days = daysOfPeriod(next.period, answer);
       const measured = await fresh.ask("measure", { days, sides: sidesOf(next.compare, days, answer) }, (done) => stillWanted() && setReading({ doing: "measuring", done }));
       if (!stillWanted()) return undefined;
