@@ -1,5 +1,5 @@
 "use client";
-import { Copy, Download, Ellipsis, Images, Maximize, Table2 } from "lucide-react";
+import { Copy, Download, Ellipsis, Eye, EyeOff, Images, Maximize, Table2 } from "lucide-react";
 import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { paint, type SchemeName, schemeNames } from "@/posters/palette";
@@ -20,7 +20,7 @@ export function LookKeys({ format, setFormat, colour, setColour }: { format: For
       <fieldset className="formats" aria-label={t("Format of all posters")}>
         {formatNames.map(([value, name]) => (
           <button key={value} type="button" aria-pressed={format === value} onClick={() => setFormat(value)}>
-            <span className={`format-shape ${value}`} aria-hidden="true" />
+            <span data-shape={value} aria-hidden="true" />
             {name()}
           </button>
         ))}
@@ -52,12 +52,12 @@ type Props = {
 
 /** Everything that leaves the page, always in this place. */
 export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt, makeFile, storePeople, storeDays, signed, setSigned }: Props) {
+  const open = readable.names + readable.words > 0;
   return (
     <div className="save">
-      <p className="save-check" role="status">
-        {readable.names || readable.words
-          ? t("To be read on the posters: {names} names and {words} words from the chat", readable)
-          : t("No name and no word from the chat can be read on the posters")}
+      <p className="save-check" role="status" data-open={open || undefined}>
+        {open ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
+        {open ? t("{names} names and {words} words can be read", readable) : t("No name and no word can be read")}
       </p>
       <div className="save-keys">
         <button type="button" className="key main save-one" onClick={store}>

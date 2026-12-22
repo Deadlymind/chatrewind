@@ -1,6 +1,6 @@
 .hero {
   --bar: 148px;
-  --tall: clamp(300px, calc(100svh - 72px - var(--bar) - 20px), 780px);
+  --tall: clamp(300px, min(100svh - var(--top) - var(--bar) - 20px, 47vw), 780px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) calc(var(--tall) * 0.8) minmax(0, 1fr);
   column-gap: clamp(24px, 3.2vw, 56px);
@@ -8,16 +8,19 @@
 .hero .window {
   grid-column: 1 / -1;
 }
+/* The words fit beside the poster on a low screen too, so that the tape is always in sight. */
 .hero-words {
+  --step: clamp(12px, 5.2svh - 25px, 24px);
+  container-type: inline-size;
   align-self: end;
-  padding: 24px 0 44px;
+  padding: clamp(10px, 2.6svh, 24px) 0 clamp(16px, 4.8svh, 44px);
   padding-inline-start: var(--side);
 }
 .hero h1 {
-  font-size: clamp(38px, 4.35vw, 80px);
+  font-size: clamp(36px, min(17.4cqi, 7.4svh), 80px);
 }
 .hero-text {
-  margin-top: 22px;
+  margin-top: var(--step);
   max-width: 27em;
   font-size: 18px;
 }
@@ -26,7 +29,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 26px;
-  margin-top: 26px;
+  margin-top: calc(var(--step) + 4px);
 }
 .hero-sample {
   display: inline-flex;
@@ -35,13 +38,14 @@
   font-weight: 650;
 }
 .hero-note {
-  margin-top: 20px;
+  margin-top: calc(var(--step) - 2px);
   max-width: 24em;
   color: var(--muted);
   font-size: 16px;
 }
 
 .hero .stage {
+  align-self: end;
   height: calc(var(--tall) + 20px);
 }
 
@@ -74,22 +78,29 @@
   color: var(--muted);
 }
 
+@media (min-width: 981px) and (max-width: 1180px) {
+  .hero-text {
+    font-size: 17px;
+  }
+}
+
 /* On a tablet the words stand above the poster and the headline gets the whole width. */
 @media (max-width: 980px) {
   .hero {
-    --tall: clamp(300px, calc(100svh - 72px - var(--bar) - 420px), 620px);
+    --tall: clamp(300px, 100svh - var(--top) - var(--bar) - 410px, 640px);
     grid-template-columns: calc(var(--tall) * 0.8) minmax(0, 1fr);
   }
   .hero-words {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 18px 40px;
+    gap: 16px 40px;
     align-items: start;
-    padding: 12px var(--side) 18px;
+    padding: 12px var(--side) 22px;
   }
   .hero h1 {
     grid-column: 1 / -1;
+    margin-bottom: 14px;
     font-size: clamp(56px, 9.8vw, 94px);
   }
   .hero-text,
@@ -108,7 +119,7 @@
 /* On a phone the pieces are put in a new order: the tape first, the reading below it. */
 @media (max-width: 640px) {
   .hero {
-    --tall: clamp(270px, calc(100svh - 60px - var(--bar) - 276px), 440px);
+    --tall: clamp(270px, 100svh - var(--top) - var(--bar) - 276px, 440px);
     display: flex;
     flex-direction: column;
   }
@@ -118,6 +129,7 @@
   }
   .hero h1 {
     order: 1;
+    margin: 0;
     padding: 6px 20px 14px;
     font-size: clamp(33px, 10.3vw, 46px);
   }

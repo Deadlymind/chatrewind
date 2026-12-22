@@ -35,7 +35,7 @@ async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: s
 }
 async function openChat(page: Page, file: ChatFile, button = "Open a chat") {
   const waiting = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("button", { name: button }).first().click();
   await (await waiting).setFiles(file);
 }
 const serious = async (page: Page) => {
@@ -111,13 +111,13 @@ test.describe("the front page", () => {
     const ring = page.getByRole("slider", { name: "Where the period is cut" });
     await ring.focus();
     for (let index = 0; index < 3; index += 1) await page.keyboard.press("PageUp");
-    await expect(ring).toHaveAttribute("aria-valuetext", "30 September 2025");
-    await expect(page.locator(".ring-side.second")).toContainText("30 September to 31 December");
+    await expect(ring).toHaveAttribute("aria-valuetext", "1 October 2025");
+    await expect(page.locator(".ring-side.second")).toContainText("1 October to 31 December");
     // The figures that need the messages themselves come from the worker.
     await expect(page.locator(".ring-side.second dd").nth(4)).not.toHaveText("…");
     await page.getByRole("link", { name: "Put this comparison on a poster" }).click();
     await expect(current(page)).toHaveAttribute("data-track", "versus");
-    await expect(page.getByLabel("The second part begins on")).toHaveValue("2025-09-30");
+    await expect(page.getByLabel("The second part begins on")).toHaveValue("2025-10-01");
   });
 });
 
@@ -196,7 +196,7 @@ test.describe("the workspace", () => {
     await shoot(page, "app-dragging-a-row");
     await page.mouse.up();
     await expect(page.locator(".order li").first()).toHaveAttribute("data-track", "week");
-    await page.getByRole("button", { name: "In the order of the tape" }).click();
+    await page.getByRole("button", { name: "Tape order" }).click();
     await expect(page.locator(".order li").first()).toHaveAttribute("data-track", "total");
   });
 
@@ -208,14 +208,14 @@ test.describe("the workspace", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
     const stage = page.locator(".deck-stage");
     const check = page.locator(".save-check");
-    await expect(check).toHaveText("No name and no word from the chat can be read on the posters");
+    await expect(check).toHaveText("No name and no word can be read");
     for (const name of people) await expect(stage).not.toContainText(name);
     await expect(page.locator(".figures")).not.toContainText("Rosalind");
     const all = await saved(page, () => page.getByRole("button", { name: "Save all as ZIP" }).click());
     expect(all.name).toBe("Posters.zip");
     await shoot(page, "app-own-chat");
 
-    await row(page, "share").getByRole("button", { name: /Who writes most/ }).first().click();
+    await row(page, "share").getByRole("button", { name: /Who wrote how much/ }).first().click();
     await page.getByRole("button", { name: "Write nicknames" }).click();
     const dialog = page.getByRole("dialog", { name: "Nicknames for the posters" });
     await dialog.getByLabel("Quentin").fill("The birthday child");
@@ -226,7 +226,7 @@ test.describe("the workspace", () => {
 
     await page.getByRole("switch", { name: "Names" }).click();
     await expect(stage).toContainText("Quentin");
-    await expect(check).toContainText("3 names and 0 words");
+    await expect(check).toContainText("3 names and 0 words can be read");
     await page.getByRole("switch", { name: "Words" }).click();
     await expect(check).toContainText(/3 names and [1-9]\d* words/);
     const named = await saved(page, () => page.getByRole("button", { name: "Save all as ZIP" }).click());
@@ -273,12 +273,12 @@ test.describe("the workspace", () => {
     await page.locator("body").press("Space");
     const story = page.getByRole("dialog", { name: "Posters in full screen" });
     await expect(story).toBeVisible();
-    await expect(story.getByText("3 of 13")).toBeVisible();
+    await expect(story.getByText("3 of 12")).toBeVisible();
     await page.waitForTimeout(500);
     await shoot(page, "app-story");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
-    await expect(story.getByText("5 of 13")).toBeVisible();
+    await expect(story.getByText("5 of 12")).toBeVisible();
     await page.keyboard.press("Space");
     await expect(story.getByRole("button", { name: "Play" })).toBeVisible();
     expect(await serious(page)).toEqual([]);
@@ -292,8 +292,8 @@ test.describe("the workspace", () => {
     await page.goto("/editor/");
     await settle(page);
     await page.getByRole("button", { name: "Play in full screen" }).first().click();
-    await expect(page.getByText("1 of 13")).toBeVisible();
-    await expect(page.getByText("2 of 13")).toBeVisible({ timeout: 9000 });
+    await expect(page.getByText("1 of 12")).toBeVisible();
+    await expect(page.getByText("2 of 12")).toBeVisible({ timeout: 9000 });
   });
 
   test("messages are found, marked on the tape and shown where they were written", async ({ page }) => {
@@ -364,10 +364,10 @@ test.describe("the workspace", () => {
     const line = (date: string, text: string) => `${date}, 10:00 - Ada: ${text}`;
     await openChat(page, { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from([line("1/2/25", "one"), line("1/3/25", "two"), line("1/4/25", "three")].join("\n")) });
     await expect(page.locator(".note")).toContainText("It is not certain whether day or month comes first");
-    await expect(page.locator(".label-facts")).toContainText("1 February 2025 to 1 April 2025");
+    await expect(page.locator(".label-facts")).toContainText("2 Jan to 4 Jan 2025");
     await shoot(page, "app-unsure-dates");
-    await page.getByRole("button", { name: "Read with the month first" }).click();
-    await expect(page.locator(".label-facts")).toContainText("2 January 2025 to 4 January 2025");
+    await page.getByRole("button", { name: "Read with the day first" }).click();
+    await expect(page.locator(".label-facts")).toContainText("1 Feb to 1 Apr 2025");
     await expect(page.locator(".note")).toHaveCount(0);
   });
 
@@ -384,9 +384,10 @@ test.describe("the workspace", () => {
     }
     const dialog = page.getByRole("dialog", { name: "Which column is which?" });
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel("a", { exact: true }).selectOption("text");
-    await dialog.getByLabel("b", { exact: true }).selectOption("name");
-    await dialog.getByLabel("c", { exact: true }).selectOption("date");
+    const columns = dialog.locator("thead select");
+    await columns.nth(0).selectOption("text");
+    await columns.nth(1).selectOption("name");
+    await columns.nth(2).selectOption("date");
     await shoot(page, "app-columns");
     await dialog.getByRole("button", { name: "Read the table" }).click();
     await expect(dialog).toBeHidden();
@@ -454,6 +455,8 @@ test.describe("the workspace", () => {
     const start = Date.now();
     await openChat(page, file);
     await expect(page.locator(".busy")).toBeVisible();
+    // The test itself hands over ten megabytes through the page. From here on it is our own work.
+    await page.evaluate(() => Object.assign(window, { longest: 0 }));
     await shoot(page, "app-reading");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin", { timeout: 60_000 });
     const seconds = (Date.now() - start) / 1000;

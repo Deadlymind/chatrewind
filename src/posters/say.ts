@@ -45,9 +45,20 @@ export const yearOf = (day: number): string => String(partsOf(day).year);
 
 /** From one day to another. A whole calendar year is called by its number. */
 export function stretch({ first, last }: { first: number; last: number }, years: boolean): string {
+  if (first === last) return date(first, years);
   const [from, to] = [partsOf(first), partsOf(last)];
   if (years && from.year === to.year && from.date === 1 && from.month === 0 && to.date === 31 && to.month === 11) return String(from.year);
   return t("{first} to {last}", { first: date(first, years), last: date(last, years) });
+}
+
+/** The same in few letters: 6 Jan to 5 Apr 2025. */
+export function shortStretch({ first, last }: { first: number; last: number }): string {
+  const whole = stretch({ first, last }, true);
+  if (whole === yearOf(first)) return whole;
+  if (first === last) return shortDate(first, true);
+  if (inEnglish()) return t("{first} to {last}", { first: shortDate(first, yearOf(first) !== yearOf(last)), last: shortDate(last, true) });
+  const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC", numberingSystem: "latn" });
+  return format.formatRange(first * DAY, last * DAY);
 }
 
 /** A month, a quarter or a year, as a heading. */

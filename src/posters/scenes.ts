@@ -97,7 +97,9 @@ const total: Draw = (sheet, figures, look, scheme) => {
   y += 34 + size * 0.735;
   y = sheet.lines(plural(figures.total, "message", "messages"), edge, y + 112, inner, 1, { size: 74, face: "display", fill: scheme.text });
   const days = figures.perDay.length;
-  y = sheet.lines(look.dates ? t("{first} to {last}", { first: say.date(figures.first, true), last: say.date(figures.last, true) }) : plural(days, "in {number} day", "in {number} days", { number: say.number(days) }), edge, y - 26, inner, 2, { size: 40, fill: scheme.note });
+  const when = days === 1 ? say.date(figures.first, true) : t("{first} to {last}", { first: say.date(figures.first, true), last: say.date(figures.last, true) });
+  y = sheet.lines(look.dates ? when : plural(days, "in {number} day", "in {number} days", { number: say.number(days) }), edge, y - 26, inner, 2, { size: 40, fill: scheme.note });
+  const base = foot(sheet, figures, look, scheme);
   // One ray for each day, from the first at the left to the last at the right.
   const rays = bundle(figures.bars.counts, 366);
   // Measured against a loud day, not the loudest: one wild Sunday must not flatten the year.
@@ -110,20 +112,20 @@ const total: Draw = (sheet, figures, look, scheme) => {
       if (!count) return "";
       const angle = Math.PI * (1 + (index + 0.5) / rays.length);
       // No ray runs through the words above.
-      const roof = (sheet.height - y + 4) / Math.abs(Math.sin(angle));
+      const roof = (base - y + 4) / Math.abs(Math.sin(angle));
       const far = Math.min(roof, hub + 22 + reach * Math.min(1.5, 0.12 + 0.88 * Math.sqrt(count / loud)));
-      const at = (radius: number, turn: number) => `${(540 + radius * Math.cos(angle + turn)).toFixed(1)} ${(sheet.height + radius * Math.sin(angle + turn)).toFixed(1)}`;
+      const at = (radius: number, turn: number) => `${(540 + radius * Math.cos(angle + turn)).toFixed(1)} ${(base + radius * Math.sin(angle + turn)).toFixed(1)}`;
       return `M${at(hub + 22, -half)}L${at(far, -half)}L${at(far, half)}L${at(hub + 22, half)}z`;
     })
     .join("");
   sheet.path(d, scheme.loud);
-  sheet.disc(540, sheet.height, hub, scheme.calm);
-  sheet.disc(540, sheet.height, hub * 0.55, scheme.ground);
+  sheet.dome(540, base, hub, scheme.calm);
+  sheet.dome(540, base, hub * 0.55, scheme.ground);
   // The teeth of the reel.
   for (const turn of [-150, -90, -30]) {
     const angle = (turn * Math.PI) / 180;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const point = (along: number, aside: number) => `${(540 + along * cos - aside * sin).toFixed(1)} ${(sheet.height + along * sin + aside * cos).toFixed(1)}`;
+    const point = (along: number, aside: number) => `${(540 + along * cos - aside * sin).toFixed(1)} ${(base + along * sin + aside * cos).toFixed(1)}`;
     sheet.path(`M${point(hub * 0.36, -13)}L${point(hub * 0.62, -13)}L${point(hub * 0.62, 13)}L${point(hub * 0.36, 13)}z`, scheme.calm);
   }
 };
@@ -213,7 +215,7 @@ const streak: Draw = (sheet, figures, look, scheme) => {
   const [run] = figures.streaks;
   let y = head(sheet, t("Days in a row"), scheme);
   if (look.dates) y = sheet.lines(t("{first} to {last}", { first: say.date(run.first), last: say.date(run.first + run.days - 1) }), edge, y + 50, inner, 1, { size: 46, fill: scheme.note });
-  y = sheet.lines(t("One ring for each day. The bright ones are Sundays."), edge, y + (look.dates ? -4 : 46), inner, 2, { size: 34, weight: 500, fill: scheme.note });
+  y = sheet.lines(t("One ring for each day. The broad ones are Sundays."), edge, y + (look.dates ? -4 : 46), inner, 2, { size: 34, weight: 500, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme, { first: run.first, last: run.first + run.days - 1 });
   const radius = Math.min(500, (base - y - 20) / 2);
   const [cx, cy] = [540, y - 6 + (base - y) / 2];
@@ -341,7 +343,7 @@ const share: Draw = (sheet, figures, look, scheme) => {
   const others = figures.people.slice(list.length);
   const counts = [...list.map((person) => person.messages), ...(several ? [others.reduce((sum, person) => sum + person.messages, 0)] : [])];
   const colours = [paint.tomato, paint.navy, paint.sky, paint.butter, paint.mint, paint.white].filter((colour) => colour !== scheme.ground);
-  const room = sheet.height - y;
+  const room = foot(sheet, figures, look, scheme) - y;
   const least = room * 0.062;
   const free = room - least * counts.length;
   let top = y;
@@ -470,16 +472,17 @@ const emoji: Draw = (sheet, figures, look, scheme) => {
   y = sheet.lines(plural(count, "time, out of {total} emoji in all", "times, out of {total} emoji in all", { total: say.number(figures.emoji.total), number: say.number(count) }), edge, y + 60, inner, 2, { size: 44, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme);
   const row = rest.slice(0, 5);
-  const shelf = row.length ? 150 : 0;
+  const shelf = row.length ? 178 : 0;
   const room = base - y - shelf;
   const radius = Math.min(456, room * 0.5 - 4);
   sheet.disc(540, y + room / 2 - 8, radius, scheme.spot);
   sheet.shapes.push({ s: "text", x: 540, y: y + room / 2 - 8 + radius * 0.5, text: mark, size: radius * 1.42, face: "emoji", weight: 400, fill: scheme.text, anchor: "middle" });
+  // The runners-up, each with its number below it, so that a long number has the whole column.
   row.forEach(([other, times], index) => {
     const x = edge + (inner * (index + 0.5)) / row.length;
-    const middle = base - shelf / 2 - 2;
-    sheet.shapes.push({ s: "text", x: x - 8, y: middle + 24, text: other, size: 66, face: "emoji", weight: 400, fill: scheme.text, anchor: "end" });
-    sheet.shapes.push({ s: "text", x: x + 8, y: middle + 18, text: say.number(times), size: 48, face: "figure", weight: 400, fill: scheme.text, anchor: "start" });
+    sheet.shapes.push({ s: "text", x, y: base - shelf + 68, text: other, size: 66, face: "emoji", weight: 400, fill: scheme.text, anchor: "middle" });
+    const number = say.number(times);
+    sheet.text(number, sheet.across(x), base - 46, { size: fit(number, inner / row.length - 20, 44, "figure"), face: "figure", fill: scheme.text, anchor: "middle" });
   });
 };
 
@@ -547,14 +550,16 @@ const versus: Draw = (sheet, figures, look) => {
   const sum = Math.max(1, parts[0].total + parts[1].total);
   const { top: margin } = place(sheet);
   // The line between the two stands where their shares of all messages meet.
-  const middle = sheet.height * Math.min(0.56, Math.max(0.44, parts[0].total / sum));
+  const [, second] = parts;
+  const base = foot(sheet, figures, look, schemes.sky, second.first >= figures.first && second.last <= figures.last ? second : undefined);
+  const middle = base * Math.min(0.56, Math.max(0.44, parts[0].total / sum));
   const every = [...parts[0].days, ...parts[1].days].sort((a, b) => a - b);
   const most = Math.max(1, every[Math.floor(every.length * 0.97)]);
   const fields = [
     { part: parts[0], top: 0, bottom: middle, ground: paint.tomato, ink: paint.white, note: schemes.tomato.note, bars: paint.butter },
-    { part: parts[1], top: middle, bottom: sheet.height, ground: paint.sky, ink: paint.navy, note: paint.navy, bars: paint.navy },
+    { part: second, top: middle, bottom: base, ground: paint.sky, ink: paint.navy, note: paint.navy, bars: paint.navy },
   ];
-  const tall = sheet.height * 0.085;
+  const tall = base * 0.085;
   fields.forEach(({ part, top, bottom, ground, ink, note, bars }, index) => {
     sheet.rect(0, top, 1080, bottom - top, ground);
     // The days of both parts, back to back.
@@ -569,7 +574,7 @@ const versus: Draw = (sheet, figures, look) => {
       bars,
     );
     const start = index ? top + tall + 44 : margin;
-    const end = index ? sheet.height - margin * 0.8 : bottom - tall - 40;
+    const end = index ? bottom - margin * 0.55 : bottom - tall - 40;
     const title = look.dates ? say.stretch(part, say.yearOf(parts[0].first) !== say.yearOf(parts[1].last)) : index ? t("The second part") : t("The first part");
     const y = sheet.lines(title, edge, start + 36, inner, 1, { size: 52, face: "display", fill: ink }, 1.1) - 40;
     const facts = [
@@ -581,7 +586,8 @@ const versus: Draw = (sheet, figures, look) => {
     const line = Math.min(56, (end - y) * 0.16);
     const rows = Math.ceil(facts.length / 2);
     const room = end - y - rows * line;
-    const size = Math.min(room * 1.18, fit(say.number(part.total), inner, 330, "figure"));
+    // A comma hangs below the line, and must not run into the facts.
+    const size = Math.min(room * 1.06, fit(say.number(part.total), inner, 330, "figure"));
     sheet.figure(say.number(part.total), edge, y + Math.max(0, (room - size * 0.735) * 0.42), inner, size, ink);
     facts.forEach((fact, at) => {
       sheet.text(fact, edge + (at % 2) * (inner / 2), end - (rows - 1 - Math.floor(at / 2)) * line, { size: Math.min(line * 0.74, fit(fact, inner / 2 - 36, 40, "text", 600)), fill: note, own: look.words && at === facts.length - 1 });

@@ -42,34 +42,50 @@ export const lettersVersion = {
   now: () => version,
 };
 
-/** Lets the layout ask a canvas about letters that are not in its tables. */
+/** Lets the layout ask a canvas how wide its words are, in the fonts that this page really shows. */
 export function askRealLetters(): void {
   const context = document.createElement("canvas").getContext("2d");
   if (!context) return;
   const letters = lettersOf();
+  const known = new Map<string, number>();
+  const again = () => {
+    known.clear();
+    version += 1;
+    for (const listener of listeners) listener();
+  };
   const asked = new Set<string>();
   const waiting = new Map<string, { face: Face; weight: number; text: string }>();
+  const fontsHere = () => [...document.fonts].filter((font) => font.status === "loaded").length;
+  let before = 0;
   const load = async () => {
     const list = [...waiting.values()];
     waiting.clear();
-    const before = document.fonts.size;
-    const loaded = [...document.fonts].filter((font) => font.status === "loaded").length;
+    const here = before;
     await Promise.all(list.map(({ face, weight, text }) => loadLetters(letters, face, weight, text)));
-    // Only when something new came in were the first answers wrong.
-    if (document.fonts.size === before && [...document.fonts].filter((font) => font.status === "loaded").length === loaded) return;
-    version += 1;
-    for (const listener of listeners) listener();
+    // Only when a font came in since the first question were the answers wrong.
+    if (fontsHere() !== here) again();
   };
   setRuler((text, face, weight) => {
     const key = `${face} ${weight} ${text}`;
     if (!asked.has(key)) {
       asked.add(key);
-      if (!waiting.size) setTimeout(load, 0);
+      if (!waiting.size) {
+        before = fontsHere();
+        setTimeout(load, 0);
+      }
       waiting.set(key, { face, weight, text });
     }
-    context.font = fontOf(letters, face, 100, weight);
-    return context.measureText(text).width / 100;
+    let width = known.get(key);
+    if (width === undefined) {
+      context.font = fontOf(letters, face, 100, weight);
+      context.fontKerning = face === "figure" ? "none" : "auto";
+      width = context.measureText(text).width / 100;
+      known.set(key, width);
+    }
+    return width;
   });
+  // Everything that was laid out before this is measured once more.
+  again();
 }
 
 export async function paintPoster(scene: Scene): Promise<Blob> {
@@ -119,7 +135,8 @@ export async function paintPoster(scene: Scene): Promise<Blob> {
       context.font = fontOf(letters, shape.face, shape.size, shape.weight);
       context.fontKerning = shape.face === "figure" ? "none" : "auto";
       context.textAlign = shape.anchor === "middle" ? "center" : shape.anchor;
-      context.fillText(shape.text, 0, 0);
+      // The layout has reserved this much. A word that turned out wider is drawn narrower, never cut.
+      context.fillText(shape.text, 0, 0, shape.room === undefined ? undefined : shape.room * 1.01 + 1);
       context.restore();
     }
   }

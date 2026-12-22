@@ -33,7 +33,6 @@
 .masks-count {
   flex-basis: 100%;
   font: var(--display-weight) 20px/1.3 var(--display);
-  font-variant-numeric: tabular-nums;
 }
 .printout {
   align-self: stretch;

@@ -7,7 +7,7 @@ import { type Shown, Stage } from "@/deck/Stage";
 import { showPosters, splicesOf } from "@/deck/shown";
 import { scaleOf, TapeWindow } from "@/deck/TapeWindow";
 import { Transport } from "@/deck/Transport";
-import { useDay, useStop, useWinder } from "@/deck/useWinder";
+import { useFocus, useWinder } from "@/deck/useWinder";
 import type { Winder } from "@/deck/winder";
 import { plural, rtl, t } from "@/i18n";
 import { copy, fileName, save, toast } from "@/kit";
@@ -78,10 +78,11 @@ export function Hero({ figures, letters, pick }: { figures: Figures; letters: st
 }
 
 function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Figures; look: Look; posters: readonly Shown[] }) {
-  const day = useDay(winder);
-  const stop = useStop(winder);
+  // The words are about the place the tape is running to, so they can be read while it runs.
+  const focus = useFocus(winder);
   const [busy, setBusy] = useState(false);
-  const poster = posters.find(({ place }) => place === stop);
+  const day = Math.min(figures.perDay.length - 1, Math.floor(focus));
+  const poster = posters.find(({ place }) => Math.abs(place - focus) < 0.3);
   const count = figures.perDay[day] ?? 0;
   const make = () => paintPoster(poster ? poster.scene : drawDay(figures, look, figures.first + day));
   const store = async () => {

@@ -1,11 +1,12 @@
-// How wide words are, without asking a browser: posters are laid out in the build as well,
-// where there is none. Letters outside the tables are estimated until a canvas can be asked.
+// How wide words are. In a browser a canvas is asked, which knows the fonts this device really
+// shows. Posters are laid out in the build as well, where there is none: there a table of measured
+// letters has to do, and letters outside of it are estimated.
 import { widths } from "./widths";
 
 export type Face = "figure" | "display" | "text" | "emoji";
 type Ruler = (text: string, face: Face, weight: number) => number;
 let ruler: Ruler | undefined;
-/** Hands over a canvas that knows the real fonts. Only asked for letters that are not in the tables. */
+/** Hands over a canvas that knows the real fonts. From then on it decides, and not the tables. */
 export const setRuler = (next: Ruler | undefined): void => {
   ruler = next;
 };
@@ -16,12 +17,12 @@ const joined = /[\u0590-\u08ff\u0900-\u0dff\ufb50-\ufdff\ufe70-\ufeff]/;
 /** The width of a text at a font size of 1. */
 export function widthOf(text: string, face: Face, weight = 500): number {
   if (face === "emoji") return 1.28;
+  if (ruler) return ruler(text, face, weight);
   const table = face === "text" ? (weight >= 650 ? widths.textBold : widths.text) : widths.display;
   let sum = 0;
   for (const letter of text) {
     const known = table[letter];
     if (known !== undefined) sum += known;
-    else if (ruler) return ruler(text, face, weight);
     else sum += wide.test(letter) ? 1000 : joined.test(letter) ? 560 : face === "text" ? 560 : 700;
   }
   return sum / 1000;

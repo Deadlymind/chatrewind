@@ -43,7 +43,7 @@ export function ColumnsDialog({ columns, use, close }: { columns: Columns; use: 
     <Card title={t("Which column is which?")} close={close}>
       <p>The date is needed. Without a name everything counts for one person, and without a message there are no words.</p>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable with the keyboard */}
-      <div className="columns" tabIndex={0} role="group" aria-label={t("The first rows of the table")}>
+      <section className="columns" tabIndex={0} aria-label={t("The first rows of the table")}>
         <table>
           <thead>
             <tr>
@@ -75,7 +75,7 @@ export function ColumnsDialog({ columns, use, close }: { columns: Columns; use: 
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
       <div className="card-keys">
         <button type="button" className="key main" disabled={!ready} onClick={() => use(chosen)}>
           Read the table

@@ -8,7 +8,10 @@ import { Reel } from "./Reel";
 import { radiusOf, turnOf } from "./reel";
 import type { Winder } from "./winder";
 
-export type Splice = { place: number; colour: string; title: string };
+/** A coloured piece that is let into the tape. The last one can go on for ever: with it the tape ends. */
+export type Splice = { place: number; colour: string; title: string; end?: boolean };
+/** The leader before and behind the tape is longer than half of any screen. */
+const leader = 2600;
 const height = 112;
 const middle = 66;
 const tall = 78;
@@ -74,9 +77,10 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
       const size = Math.max(4, tall * Math.min(1, (count / loud) ** 0.62));
       return [x + w * 0.2, middle - size / 2, w * 0.6, size] as const;
     });
-    const covered = splices.map(({ place, colour }) => {
+    const covered = splices.map(({ place, colour, end }) => {
       const from = place * scale - 14;
-      return { place, colour, from, d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < from + 28)) };
+      const to = end ? days * scale + leader : from + 28;
+      return { place, colour, shape: `M${(from + 7).toFixed(1)} 0H${(to + 7).toFixed(1)}L${(to - 7).toFixed(1)} ${height}H${(from - 7).toFixed(1)}z`, d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < to)) };
     });
     // A name that would run into the next one is left out, together with its line.
     let free = 0;
@@ -99,6 +103,7 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
       rings: [...reel.querySelectorAll("[data-ring]")].map((ring) => ({ ring, at: Number(ring.getAttribute("data-ring")) })),
     }));
     const sign = element.querySelector(".playhead b");
+    let dated = -1;
     let spoken = -1;
     const place = (position: number) => {
       strip.current?.style.setProperty("transform", `translate3d(${(-position * scale).toFixed(2)}px,0,0)`);
@@ -110,9 +115,13 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         for (const { ring, at } of rings) ring.setAttribute("opacity", at <= part ? "1" : "0");
       }
       const today = Math.floor(position);
-      if (today !== spoken) {
-        spoken = today;
+      if (today !== dated) {
+        dated = today;
         if (sign) sign.textContent = say.date(first + today, true);
+      }
+      // Whoever listens is told where the tape has come to rest, and not every day it runs past.
+      if (position !== spoken && (winder.mode === "still" || winder.stops.includes(position))) {
+        spoken = position;
         element.setAttribute("aria-valuenow", String(today + 1));
         element.setAttribute("aria-valuetext", speech.current(position));
       }
@@ -213,9 +222,10 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         ))}
         <path className="strip-ticks" d={marks.map(({ x }) => `M${(x + 0.75).toFixed(1)} 6v${height - 12}`).join("")} />
         <path className="strip-waves" d={waves} />
-        {inks.map(({ place, colour, from, d }) => (
+        <path className="strip-leader" d={`M7 0H${-leader}V${height}H-7z${splices.some(({ end }) => end) ? "" : `M${width + 7} 0h${leader}v${height}H${width - 7}z`}`} />
+        {inks.map(({ place, colour, shape, d }) => (
           <g key={place}>
-            <path d={`M${(from + 7).toFixed(1)} 0h28l-14 ${height}h-28z`} fill={colour} />
+            <path d={shape} fill={colour} />
             <path d={d} fill={inkOn(colour)} />
           </g>
         ))}

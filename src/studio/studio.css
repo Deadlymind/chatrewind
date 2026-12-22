@@ -2,9 +2,9 @@
    between them, the inlay card on the left and the figures on the right. */
 .studio {
   display: grid;
-  grid-template: "label label label" auto "notes notes notes" auto "tabs stage figures" auto "list stage figures" minmax(0, 1fr) "list stage look" auto "list stage save" auto "tape tape tape" auto / 312px minmax(0, 1fr) 348px;
-  height: calc(100svh - 72px);
-  min-height: 660px;
+  grid-template: "label label label" auto "notes notes notes" auto "tabs stage figures" auto "list stage figures" minmax(0, 1fr) "list stage save" auto "tape tape tape" auto / clamp(300px, 22.6vw, 324px) minmax(0, 1fr) clamp(316px, 24.4vw, 356px);
+  height: calc(100svh - var(--top));
+  min-height: 560px;
 }
 .studio > .label {
   grid-area: label;
@@ -44,40 +44,52 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 32px;
-  padding: 12px var(--side) 13px;
+  padding: 12px var(--side) 21px;
   background: linear-gradient(var(--tomato) 0 3px, var(--butter) 3px 6px, var(--sky) 6px) bottom / 100% 9px no-repeat var(--paper);
-  padding-bottom: 21px;
 }
 .label-name {
-  flex: 1 1 280px;
+  flex: 1000 1 230px;
   min-width: 0;
 }
 .label h1 {
   overflow: hidden;
   font-size: 25px;
-  line-height: 1.2;
+  line-height: 1.24;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* One line. What has no room in it is left out as a whole. */
 .label-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0 18px;
-  margin-top: 1px;
+  height: 23px;
+  overflow: hidden;
   color: var(--muted);
   font-size: 15px;
+  line-height: 23px;
   font-variant-numeric: tabular-nums;
 }
-.label-tools,
-.label-keys,
-.label-period {
+.label-tools {
+  flex: 1 1 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px 28px;
+}
+.label-keys {
+  display: flex;
   gap: 8px;
 }
-.label-tools {
-  flex-wrap: wrap;
-  gap: 10px 28px;
+.label-caption {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+.label-period {
+  display: grid;
+  gap: 3px;
 }
 .studio select,
 .studio input:is([type="text"], [type="search"], [type="date"]),
@@ -92,10 +104,9 @@
   color: var(--ink);
   font-size: 16px;
 }
-.studio select:disabled {
-  color: var(--muted);
-  border-color: var(--line);
-  cursor: not-allowed;
+.studio .label-period select {
+  min-height: 34px;
+  padding-block: 2px;
 }
 .key.square {
   width: 46px;
@@ -107,34 +118,36 @@
   font-size: 16px;
 }
 /* On paper a key needs a face of its own. */
-.studio :is(.label, .order, .messages, .figures, .look, .save) .key:not(.main),
+.studio :is(.label, .order, .messages, .figures, .save) .key:not(.main),
 .card .key:not(.main) {
   --key: var(--ground);
 }
-:root.dark .studio :is(.label, .order, .messages, .figures, .look, .save) .key:not(.main),
+:root.dark .studio :is(.label, .order, .messages, .figures, .save) .key:not(.main),
 :root.dark .card .key:not(.main) {
   --key: #323a77;
+}
+.only-phone {
+  display: none;
 }
 
 /* The little tabs on the back of a cassette: filled, or broken out. */
 .switches {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 14px;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 3px 16px;
   min-width: 0;
   padding: 0;
   border: 0;
 }
-.switches-name {
-  color: var(--muted);
-  font-size: 15px;
+.switches .label-caption {
+  grid-column: 1 / -1;
 }
 .switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 34px;
   padding: 0;
   border: 0;
   background: none;
@@ -211,7 +224,7 @@
   background: none;
 }
 
-/* The poster stands as large as it can between the label and the tape. */
+/* The poster stands as large as it can between the label and the tape. Its keys are beside it. */
 .deck-stage {
   container-type: size;
   display: grid;
@@ -222,24 +235,24 @@
 }
 .studio .stage {
   grid-area: 1 / 2;
-  width: min(100cqw - 152px, (100cqh - 22px) * var(--shape));
+  width: min(100cqw - 276px, (100cqh - 22px) * var(--shape));
   height: 100cqh;
 }
 .leaf {
   grid-row: 1;
   align-self: center;
-  width: 54px;
-  height: 70px;
+  width: 52px;
+  height: 64px;
   padding: 0;
 }
 .leaf.before {
   grid-column: 1;
   justify-self: end;
-  margin-right: 18px;
+  margin-right: 16px;
 }
 .leaf.after {
   grid-column: 3;
-  margin-left: 18px;
+  margin-left: 16px;
 }
 :root.dark .studio .poster {
   outline: 2px solid var(--line);
@@ -345,9 +358,9 @@
 }
 .order li {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto 34px;
+  grid-template-columns: 42px minmax(0, 1fr) auto 38px;
   align-items: center;
-  min-height: 41px;
+  min-height: 43px;
   border-bottom: 1px solid var(--line);
 }
 .order li[aria-current] {
@@ -359,8 +372,8 @@
 }
 .order-on {
   justify-self: end;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   accent-color: var(--press);
 }
 .order-go {
@@ -369,15 +382,13 @@
   align-items: center;
   gap: 0 10px;
   align-self: stretch;
-  padding: 5px 4px 5px 10px;
+  padding-block: 5px;
+  padding-inline: 10px 2px;
   border: 0;
   background: none;
   font-size: 16px;
   line-height: 1.25;
   text-align: start;
-}
-[dir="rtl"] .order-go {
-  padding: 5px 10px 5px 4px;
 }
 .order-colour {
   width: 14px;
@@ -391,6 +402,10 @@
   color: var(--muted);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
+}
+/* The poster on show says its figure itself. Here its place is taken by the keys that move it. */
+.order li[aria-current]:not([data-off]) .order-figure {
+  display: none;
 }
 .order small {
   grid-column: 2 / -1;
@@ -411,8 +426,8 @@
 .order-grip {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 36px;
+  width: 26px;
+  height: 38px;
   padding: 0;
   border: 0;
   background: none;
@@ -427,7 +442,8 @@
   cursor: default;
 }
 .order-grip {
-  width: 34px;
+  grid-column: 4;
+  width: 38px;
   cursor: grab;
   touch-action: none;
 }
@@ -547,18 +563,10 @@
   min-height: 0;
   background: var(--paper);
 }
-.messages-search {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 8px;
-  padding: 12px 14px 0;
-}
-.messages-search select {
-  width: 100%;
-}
 .search {
   position: relative;
   display: block;
+  margin: 12px 14px 0;
 }
 .search svg {
   position: absolute;
@@ -576,9 +584,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
   color: var(--muted);
+  font-size: 15px;
+}
+.studio .messages-state select {
+  min-height: 36px;
+  padding-block: 3px;
   font-size: 15px;
 }
 .messages-list {
@@ -642,22 +656,14 @@
 .message[data-here] :is(time, i) {
   color: inherit;
 }
-.message mark,
-.messages mark {
+.message mark {
   background: var(--butter);
   color: var(--navy);
 }
 
-/* How the posters look, and everything that leaves the page. */
+/* How the posters look. On a wide screen these keys lie to the left and the right of the poster. */
 .look {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 22px 0;
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  display: contents;
 }
 .look fieldset {
   display: flex;
@@ -665,53 +671,64 @@
   padding: 0;
   border: 0;
 }
-.formats {
-  flex: 1 1 100%;
-  gap: 6px;
+.studio :is(.formats, .colours) {
+  z-index: 1;
+  grid-area: stage;
+  align-self: end;
+  margin: 0 14px 18px;
+}
+.studio .formats {
+  flex-direction: column;
+  justify-self: start;
+  gap: 5px;
+  min-width: 108px;
+  max-width: 122px;
 }
 .formats button {
-  flex: 1 1 0;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 9px;
-  min-height: 44px;
-  padding: 4px 8px;
-  border: 2px solid var(--line);
+  min-height: 38px;
+  padding: 4px 9px;
+  border: 2px solid transparent;
   border-radius: 4px;
-  background: none;
-  font-size: 16px;
+  background: var(--key);
+  font-size: 15px;
   font-weight: 650;
+  line-height: 1.15;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.formats button:hover {
+  border-color: var(--edge);
 }
 .formats button[aria-pressed="true"] {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--paper);
 }
-.format-shape {
+.formats span {
   flex: none;
-  width: 13px;
-  border: 2px solid currentColor;
-}
-.format-shape.story {
-  height: 22px;
-}
-.format-shape.portrait {
   width: 15px;
   height: 19px;
+  border: 2px solid currentColor;
 }
-.format-shape.square {
+.formats [data-shape="story"] {
+  width: 13px;
+  height: 22px;
+}
+.formats [data-shape="square"] {
   width: 16px;
   height: 16px;
 }
-.colours {
-  flex: 1 1 100%;
+.studio .colours {
+  display: grid;
+  grid-template-columns: repeat(2, 38px);
+  justify-self: end;
   gap: 8px;
 }
 .colours button {
-  position: relative;
-  flex: 1 1 0;
-  height: 34px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 3px;
@@ -720,35 +737,45 @@
 .colours button[aria-pressed="true"] {
   box-shadow:
     inset 0 0 0 1.5px var(--edge),
-    0 0 0 2px var(--paper),
+    0 0 0 2px var(--ground),
     0 0 0 5px var(--ink);
 }
 .colours:disabled button {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Everything that leaves the page. */
 .save {
-  padding: 14px 22px 20px;
+  padding: 13px 22px 20px;
+  border-top: 1px solid var(--line);
   background: var(--paper);
 }
 .save-check {
+  display: flex;
+  gap: 8px;
   color: var(--muted);
   font-size: 15px;
-  line-height: 1.35;
+  line-height: 20px;
+}
+.save-check svg {
+  flex: none;
+  margin-top: 1px;
+}
+.save-check[data-open] {
+  color: var(--ink);
+  font-weight: 650;
 }
 .save-keys {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 46px 46px;
   gap: 14px 8px;
-  margin-top: 10px;
+  margin-top: 11px;
 }
 .save-one {
   grid-column: 1 / -1;
   min-height: 52px;
   font-size: 18px;
-}
-.only-phone {
-  display: none;
 }
 
 .menu {
@@ -1019,7 +1046,7 @@
 }
 
 /* Two columns: the poster, and one panel for the card, the figures and the messages. */
-@media (max-width: 1199px) {
+@media (max-width: 1279px) {
   .studio {
     grid-template: "label label" auto "notes notes" auto "stage tabs" auto "stage list" minmax(0, 1fr) "stage look" auto "stage save" auto "tape tape" auto / minmax(0, 1fr) 336px;
   }
@@ -1035,6 +1062,118 @@
   }
 }
 
+/* On a low screen the card scrolls as a whole, and everything moves a little closer. */
+@media (min-width: 760px) and (max-height: 819px) {
+  .order {
+    overflow-y: auto;
+  }
+  .order ol {
+    flex: none;
+    overflow: visible;
+  }
+  .figures {
+    padding-top: 14px;
+  }
+  .save {
+    padding-block: 11px 15px;
+  }
+  .save-keys {
+    gap: 12px 8px;
+    margin-top: 9px;
+  }
+  .save-one {
+    min-height: 48px;
+  }
+}
+@media (min-width: 1000px) and (max-height: 640px) {
+  .leaf {
+    align-self: start;
+    margin-top: 24px;
+  }
+}
+
+/* Too narrow for keys beside the poster. They lie in one row each, */
+@media (max-width: 999px) {
+  .studio :is(.formats, .colours) {
+    grid-area: auto;
+    margin: 0;
+  }
+  .studio .formats {
+    flex-direction: row;
+    justify-self: stretch;
+    gap: 6px;
+    max-width: none;
+  }
+  .formats button {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .studio .colours {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    justify-self: stretch;
+  }
+}
+/* above the poster when the screen stands upright, */
+@media (min-width: 760px) and (max-width: 999px) and (min-height: 820px) {
+  .studio > .look {
+    z-index: 1;
+    grid-area: stage;
+    align-self: start;
+    display: grid;
+    gap: 14px;
+    padding: 18px 22px 0;
+  }
+  .studio .colours {
+    margin-inline: 66px;
+  }
+  .colours button {
+    height: 44px;
+  }
+  .studio .stage {
+    width: min(100cqw - 44px, (100cqh - 142px) * var(--shape));
+  }
+  .leaf {
+    align-self: start;
+    height: 44px;
+    margin-top: 76px;
+  }
+  .leaf.before {
+    justify-self: start;
+    margin-left: 22px;
+  }
+  .leaf.after {
+    justify-self: end;
+    margin-right: 22px;
+  }
+}
+/* and in the panel when it does not. */
+@media (min-width: 760px) and (max-width: 999px) and (max-height: 819px) {
+  .look {
+    display: grid;
+    gap: 12px;
+    padding: 12px 22px 0;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .formats button {
+    background: var(--ground);
+  }
+  .colours button[aria-pressed="true"] {
+    box-shadow:
+      inset 0 0 0 1.5px var(--edge),
+      0 0 0 2px var(--paper),
+      0 0 0 5px var(--ink);
+  }
+  .save {
+    border: 0;
+  }
+  .studio .stage {
+    width: min(100cqw - 148px, (100cqh - 22px) * var(--shape));
+  }
+}
+
 /* One column on a phone: the poster and its tape first, the saving always at hand. */
 @media (max-width: 759px) {
   .studio {
@@ -1043,54 +1182,76 @@
     height: auto;
     min-height: 0;
   }
-  .label {
-    gap: 8px 16px;
-    padding: 10px 16px 19px;
+  .not-phone,
+  .save-all {
+    display: none;
   }
-  .label-name {
-    flex-basis: 100%;
+  .label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 14px;
+    padding: 8px 16px 14px;
   }
   .label h1 {
-    font-size: 23px;
+    font-size: 21px;
   }
   .label-tools {
-    flex: 1;
-    justify-content: space-between;
-    gap: 4px 16px;
+    display: contents;
   }
   .label-keys {
-    flex: 1 1 auto;
+    grid-area: 1 / 2;
   }
-  .label-keys .key:last-child {
-    flex: 1;
-    padding-inline: 12px;
-    white-space: nowrap;
+  .label:not([data-sample]) .label-open {
+    width: 46px;
+    padding-inline: 0;
   }
+  .label:not([data-sample]) .label-open span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .switches,
   .label-period {
-    flex: 1 1 100%;
-  }
-  .label-period select {
-    flex: 1;
+    grid-column: 1 / -1;
   }
   .switches {
-    flex: 1 1 100%;
-    justify-content: space-between;
-    gap: 2px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  .switches .label-caption {
+    flex: 1 0 100%;
+    margin-top: 4px;
+  }
+  .switch {
+    min-height: 44px;
+  }
+  .label-period {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    margin-top: 6px;
   }
   .note {
     padding-inline: 16px;
   }
+  /* The format stands above the poster, so that it stays under the thumb when the poster changes its height. */
+  .studio .formats {
+    order: 1;
+    margin: 12px 16px 0;
+  }
   .deck-stage {
-    height: calc(min(100vw - 116px, 380px) / min(var(--shape), 1) + 14px);
-    max-height: 62svh;
-    padding-top: 14px;
+    order: 2;
+    height: clamp(250px, min(100svh - 482px, (100vw - 116px) / min(var(--shape), 1) + 14px), 620px);
   }
   .studio .stage {
     width: min(100cqw - 116px, (100cqh - 14px) * var(--shape));
   }
   .leaf {
     width: 44px;
-    height: 60px;
+    height: 56px;
   }
   .leaf.before {
     margin-right: 7px;
@@ -1098,68 +1259,89 @@
   .leaf.after {
     margin-left: 7px;
   }
-  .look {
-    order: 1;
-    padding: 16px 16px 6px;
-    border: 0;
+  .only-phone {
+    display: flex;
+  }
+  /* Back and forward stand in the upper corners, over the keys that leaf. */
+  .deck-stage :is(.undo, .redo) {
+    grid-row: 1;
+    align-self: start;
+    width: 44px;
+    margin: 14px 7px 0;
+  }
+  .deck-stage .undo {
+    grid-column: 1;
+    justify-self: end;
+  }
+  .deck-stage .redo {
+    grid-column: 3;
+  }
+  .studio > .window {
+    order: 3;
+  }
+  .studio .colours {
+    order: 4;
+    margin: 18px 16px 0;
   }
   .colours button {
     height: 44px;
   }
   .tabs {
-    order: 2;
-    margin-top: 10px;
+    order: 5;
+    margin-top: 18px;
   }
-  .order,
-  .figures,
-  .messages {
-    order: 3;
+  .studio > :is(.order, .figures, .messages) {
+    order: 6;
   }
   .order ol {
     overflow: visible;
   }
   .order li {
-    grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+    grid-template-columns: 46px minmax(0, 1fr) auto 46px;
     min-height: 50px;
   }
   .order-on {
     justify-self: center;
-    width: 22px;
-    height: 22px;
   }
   .order-steps button,
   .order-grip {
     width: 44px;
     height: 48px;
   }
-  .order-steps {
-    grid-area: 2 / 2;
-  }
   .order-go {
     padding-block: 8px;
+    padding-inline: 4px 2px;
   }
   .order-foot,
   .figures {
     padding: 18px 16px 22px;
   }
+  .search {
+    margin: 16px 16px 0;
+  }
+  .messages-state,
+  .messages-list {
+    padding-inline: 16px;
+  }
   .messages-list {
     max-height: 70svh;
   }
   .key.slim,
-  .studio select,
+  .studio :is(select, .label-period select, .messages-state select),
   .studio input:is([type="text"], [type="search"], [type="date"]) {
     min-height: 46px;
+    font-size: 16px;
   }
   .save {
     display: contents;
   }
   .save-check {
-    order: 4;
+    order: 7;
     padding: 14px 16px 18px;
     background: var(--paper);
   }
   .save-keys {
-    order: 5;
+    order: 8;
     position: sticky;
     bottom: 0;
     z-index: 3;
@@ -1176,11 +1358,24 @@
     padding-inline: 10px;
     font-size: 17px;
   }
-  .save-all {
-    display: none;
+  /* A sheet that comes up from the lower edge, where the thumb is. */
+  .menu {
+    top: auto !important;
+    bottom: 0;
+    left: 0 !important;
+    width: 100%;
+    max-height: 80dvh;
+    padding: 12px 8px calc(16px + env(safe-area-inset-bottom));
+    border-width: 2px 0 0;
+    border-radius: 0;
+    overflow-y: auto;
   }
-  .only-phone {
-    display: flex;
+  .menu::backdrop {
+    background: rgb(11 14 36 / 0.5);
+  }
+  .menu-item,
+  .menu-choice {
+    min-height: 48px;
   }
   .story-poster {
     width: min(100vw, (100dvh - 104px) * var(--shape));

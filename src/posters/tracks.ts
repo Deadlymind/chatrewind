@@ -247,7 +247,10 @@ export const tracks: Record<TrackId, Track> = {
     at: (figures) => figures.places.media,
     missing: (figures) => (figures.mediaTotal + figures.links.total ? undefined : t("Nothing but words was sent.")),
     brief: (figures) => say.number(figures.mediaTotal + figures.links.total),
-    says: (figures) => countOf("media", figures.mediaTotal),
+    says: (figures) => {
+      const [first, second] = [countOf("media", figures.mediaTotal), countOf("link", figures.links.total)];
+      return !figures.links.total ? first : !figures.mediaTotal ? second : t("{first} and {second}", { first, second });
+    },
     rows: (figures, view) => {
       const kinds = ([...mediaKinds, "link"] as const).map((kind) => ({ kind, count: kind === "link" ? figures.links.total : figures.media[kind as Exclude<Kind, "text"> & keyof Figures["media"]] })).filter((one) => one.count);
       return [
@@ -279,29 +282,42 @@ export const tracks: Record<TrackId, Track> = {
 
 export type Stop = { track: TrackId; place: number };
 
+/** The middle of what was said on a day, in days from the beginning. On a long tape a day is one step. */
+function middleOf({ first, bars: { size, counts } }: Pick<Figures, "first" | "bars">, day: number): number {
+  const noon = day - first + 0.5;
+  if (size >= 1) return noon;
+  const steps = Math.round(1 / size);
+  const from = (day - first) * steps;
+  const half = counts.slice(from, from + steps).reduce((sum, count) => sum + count, 0) / 2;
+  if (!half) return noon;
+  let at = from;
+  for (let said = counts[at]; said < half; said += counts[at]) at += 1;
+  return (at + 0.5) * size;
+}
+
 /**
  * Where on the tape each poster is let in, in days from its beginning. What happened on a certain
- * day stays there; the rest moves aside until no two of them share a spot.
+ * day stays there; the rest moves aside until no two of them share a spot. The whole tape stands
+ * at its end, behind the last message, and nothing comes after it.
  */
 export function stopsOf(figures: Figures, view: View, wanted: readonly TrackId[] = trackIds, apart = 4): Stop[] {
-  const there = wanted.filter((id) => !tracks[id].missing?.(figures, view));
-  const length = figures.perDay.length;
-  const grain = figures.bars.size;
+  const there = wanted.filter((id) => !tracks[id].missing?.(figures, view)).sort((a, b) => Number(tracks[b].exact ?? false) - Number(tracks[a].exact ?? false));
+  const { size: grain, counts } = figures.bars;
   const edge = grain / 2;
-  const room = Math.min(apart, length / (there.length + 1));
-  const placed: Stop[] = [];
-  const free = (place: number) => placed.every((stop) => Math.abs(stop.place - place) >= room - 0.001);
-  for (const track of [...there].sort((a, b) => Number(tracks[b].exact ?? false) - Number(tracks[a].exact ?? false))) {
-    // On a tape of a few days the busiest hour stands at its hour.
-    const at = grain < 1 && track === "hour" ? figures.hour.at / DAY + 1 / 48 : tracks[track].at(figures) + 0.5;
-    const ideal = Math.min(length - edge, Math.max(edge, at - figures.first));
-    let place = ideal;
-    const step = Math.max(edge, Math.min(grain, room / 2));
-    for (let away = step; !free(place) && away < length * 2; away += step) {
-      const sides = [ideal - away, ideal + away].filter((side) => side >= edge && side <= length - edge);
-      place = sides.find(free) ?? place;
+  const [begin, end] = grain < 1 ? [counts.findIndex(Boolean), counts.findLastIndex(Boolean)].map((step) => (step + 0.5) * grain) : [edge, figures.perDay.length - edge];
+  // On a tape of a few days the busiest hour stands at its hour.
+  const ideal = (track: TrackId) => (track === "total" ? end : grain < 1 && track === "hour" ? figures.hour.at / DAY + 1 / 48 - figures.first : middleOf(figures, tracks[track].at(figures)));
+  // Where many meet on a short stretch, they move closer together.
+  for (let room = Math.max(grain, Math.min(apart, (end - begin) / Math.max(1, there.length - 1))); ; room *= 0.8) {
+    const placed: Stop[] = [];
+    for (const track of there) {
+      const best = Math.min(end, Math.max(edge, ideal(track)));
+      const free = (place: number) => place >= edge && place <= end && placed.every((stop) => Math.abs(stop.place - place) >= room - 0.001);
+      let place = free(best) ? best : undefined;
+      for (let away = edge; place === undefined && away <= end; away += edge) place = [best - away, best + away].find(free);
+      if (place === undefined) break;
+      placed.push({ track, place });
     }
-    placed.push({ track, place });
+    if (placed.length === there.length || room < grain / 100) return placed.sort((a, b) => a.place - b.place);
   }
-  return placed.sort((a, b) => a.place - b.place);
 }

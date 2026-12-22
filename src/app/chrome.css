@@ -16,7 +16,7 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 36px;
-  min-height: 72px;
+  min-height: var(--top);
   padding: 10px var(--side);
 }
 .top-name {
@@ -132,7 +132,6 @@
   .top {
     grid-template-columns: 1fr auto;
     gap: 12px;
-    min-height: 60px;
     padding-block: 8px;
   }
   .top-pages {

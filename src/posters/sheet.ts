@@ -8,7 +8,7 @@ export type Shape =
   | { s: "rect"; x: number; y: number; w: number; h: number; fill: string }
   | { s: "disc"; x: number; y: number; r: number; fill: string }
   | { s: "path"; d: string; fill?: string; stroke?: string; line?: number }
-  | { s: "text"; x: number; y: number; text: string; size: number; face: Face; weight: number; fill: string; anchor: Anchor; turn?: number; own?: boolean };
+  | { s: "text"; x: number; y: number; text: string; size: number; face: Face; weight: number; fill: string; anchor: Anchor; turn?: number; own?: boolean; room?: number };
 
 export type Scene = { width: number; height: number; rtl: boolean; ground: string; shapes: Shape[] };
 export type TextStyle = { size: number; face?: Face; weight?: number; fill: string; anchor?: Anchor; turn?: number; own?: boolean };
@@ -39,6 +39,11 @@ export class Sheet {
 
   disc(x: number, y: number, r: number, fill: string): void {
     this.shapes.push({ s: "disc", x: short(x), y: short(y), r: short(r), fill });
+  }
+
+  /** The upper half of a disc. */
+  dome(x: number, y: number, r: number, fill: string): void {
+    this.path(`M${short(x - r)} ${short(y)}a${short(r)} ${short(r)} 0 0 1 ${short(2 * r)} 0z`, fill);
   }
 
   /** Many discs of one colour in a single shape. */
@@ -73,8 +78,9 @@ export class Sheet {
 
   /** `x` counts from the side where reading starts, `y` is the line the letters stand on. */
   text(text: string, x: number, y: number, { size, face = "text", weight = face === "text" ? 600 : 400, fill, anchor = "start", turn, own }: TextStyle): number {
-    if (text) this.shapes.push({ s: "text", x: short(this.across(x)), y: short(y), text, size: short(size), face, weight, fill, anchor, ...(turn ? { turn } : {}), ...(own ? { own } : {}) });
-    return widthOf(text, face, weight) * size;
+    const room = widthOf(text, face, weight) * size;
+    if (text) this.shapes.push({ s: "text", x: short(this.across(x)), y: short(y), text, size: short(size), face, weight, fill, anchor, room: short(room), ...(turn ? { turn } : {}), ...(own ? { own } : {}) });
+    return room;
   }
 
   /** Sentences in as many lines as they need, up to `count`. Returns the line below them. */
@@ -100,7 +106,7 @@ export class Sheet {
     const middle = this.across(anchor === "start" ? x + length / 2 : anchor === "end" ? x - length / 2 : x);
     this.path(torn(middle, y, length, size * 1.62, turn), colour);
     const angle = (turn * Math.PI) / 180;
-    this.shapes.push({ s: "text", x: short(middle - Math.sin(angle) * letters * 0.34), y: short(y + Math.cos(angle) * letters * 0.34), text, size: short(letters), face: "text", weight: 700, fill: paint.navy, anchor: "middle", turn, own: true });
+    this.shapes.push({ s: "text", x: short(middle - Math.sin(angle) * letters * 0.34), y: short(y + Math.cos(angle) * letters * 0.34), text, size: short(letters), face: "text", weight: 700, fill: paint.navy, anchor: "middle", room: short(length - size), turn, own: true });
     return length;
   }
 

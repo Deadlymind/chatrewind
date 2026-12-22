@@ -93,8 +93,8 @@ export function RunningOrder({ figures, look, order, arranged, off, colours, cur
           <Shuffle size={18} aria-hidden="true" />
           Mix the colours
         </button>
-        <button type="button" className="key slim" disabled={!arranged} onClick={() => reorder(undefined)}>
-          In the order of the tape
+        <button type="button" className="key slim" disabled={!arranged} title={arranged ? undefined : t("The posters are in the order of the tape.")} onClick={() => reorder(undefined)}>
+          Tape order
         </button>
       </div>
     </section>

@@ -24,7 +24,7 @@ import { type Arrangement, mixColours, plain, readArrangement, runningOrder } fr
 import { ChatsDialog, ColumnsDialog, NamesDialog } from "./Dialogs";
 import { FiguresPanel } from "./FiguresPanel";
 import { arrangementKey, chatKey } from "./keep";
-import { LabelBar, type Seen } from "./LabelBar";
+import { HistoryKeys, LabelBar, type Seen } from "./LabelBar";
 import { Messages } from "./Messages";
 import type { Compare, Period } from "./period";
 import { RunningOrder } from "./RunningOrder";
@@ -89,17 +89,22 @@ export function Studio({ english }: { english: Sample }) {
   const onShow = useRef<TrackId | undefined>("total");
   /** A poster that will be on the tape in a moment. */
   const goal = useRef<TrackId | undefined>(undefined);
+  const inside = useRef(chat?.contents);
   const measured = useRef(figures.perDay);
   useEffect(() => {
-    const another = measured.current !== figures.perDay;
+    // Another chat begins with the whole tape. Another period, or the sample in another language, does not.
+    const another = inside.current !== chat?.contents;
+    const changed = measured.current !== figures.perDay;
+    inside.current = chat?.contents;
     measured.current = figures.perDay;
     const wanted = posters.find(({ track }) => track === goal.current);
-    winder.load(length, places, another ? end : posters.find(({ track }) => track === onShow.current)?.place, grain);
+    const same = posters.find(({ track }) => track === onShow.current)?.place;
+    winder.load(length, places, another || (changed && same === undefined) ? end : same, grain);
     if (wanted) {
       goal.current = undefined;
       winder.wind(wanted.place);
     }
-  }, [winder, figures.perDay, length, grain, posters, places, end]);
+  }, [winder, chat?.contents, figures.perDay, length, grain, posters, places, end]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the tape has come to another place
   useEffect(() => {
     onShow.current = posters.find(({ place }) => Math.abs(place - winder.focus) < 0.3 * winder.grain)?.track;
@@ -338,6 +343,7 @@ export function Studio({ english }: { english: Sample }) {
         <button type="button" className="key leaf after" aria-label={t("Next poster")} onClick={() => leaf(1)}>
           <ChevronRight size={26} aria-hidden="true" />
         </button>
+        <HistoryKeys history={work} className="only-phone" />
         {busy ? (
           <div className="busy" role="status">
             <p>{busy.doing === "reading" ? t("Reading the chat") : t("Counting")}</p>

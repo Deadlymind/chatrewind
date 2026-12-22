@@ -47,11 +47,8 @@ export function useFocus(winder: Winder): number {
   );
 }
 
-/** The good part under the playhead, if there is one. */
-export function useStop(winder: Winder, reach = 1.2): number | undefined {
-  return useSyncExternalStore(
-    (fn) => winder.watch(fn),
-    () => winder.near(winder.position, reach),
-    () => winder.near(winder.position, reach),
-  );
+/** Whether there is a good part right under the playhead. */
+export function useAtStop(winder: Winder): boolean {
+  const at = () => winder.near(winder.position, 0.3) !== undefined;
+  return useSyncExternalStore((fn) => winder.watch(fn), at, at);
 }

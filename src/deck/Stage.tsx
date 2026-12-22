@@ -5,7 +5,7 @@ import { Poster } from "@/posters/Poster";
 import * as say from "@/posters/say";
 import { drawDay, type Figures, type Look, type TrackId } from "@/posters/scenes";
 import { scaleOf } from "./TapeWindow";
-import { useDay, useMode, useStop } from "./useWinder";
+import { useAtStop, useDay, useMode } from "./useWinder";
 import type { Winder } from "./winder";
 
 /** A poster with everything that is said about it, and its place on the tape. */
@@ -55,6 +55,7 @@ export function Stage({ winder, figures, look, posters, leaf, children }: Props)
         const up = riseOf(position, place, list[index - 1]?.place, list[index + 1]?.place, winder.grain);
         poster.style.transform = `translateY(${((1 - up) * 103).toFixed(2)}%)`;
         poster.style.visibility = up > 0.001 ? "visible" : "hidden";
+        poster.ariaHidden = Math.abs(position - place) > 0.3 * winder.grain ? "true" : null;
       });
     };
     show(winder.position);
@@ -102,12 +103,12 @@ export function Stage({ winder, figures, look, posters, leaf, children }: Props)
   );
 }
 
-/** Whoever stops between the good parts gets that day. */
+/** Whoever stops between the good parts gets that day. It covers a neighbour that still stands there. */
 function OtherDay({ winder, figures, look }: { winder: Winder; figures: Figures; look: Look }) {
   const here = useDay(winder);
   const mode = useMode(winder);
-  const stop = useStop(winder);
-  const up = mode === "still" && stop === undefined;
+  const stop = useAtStop(winder);
+  const up = mode === "still" && !stop;
   const [day, setDay] = useState(here);
   // It keeps its last day while it goes down.
   if (up && day !== here) setDay(here);

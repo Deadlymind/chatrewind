@@ -30,6 +30,9 @@
 .strip-tape {
   fill: var(--tape);
 }
+.strip-leader {
+  fill: #48539b;
+}
 .strip-waves {
   fill: #ffffff;
 }

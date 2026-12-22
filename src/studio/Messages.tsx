@@ -49,7 +49,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
   const [found, setFound] = useState<{ query: string; found: Found }>();
   const [lines, setLines] = useState<{ at: number; hits: Hit[]; end: boolean }>();
   const [here, setHere] = useState<number>();
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
   const days: Days = { first: figures.first, last: figures.last };
   const { first, last } = days;
   const searching = query.trim() !== "";
@@ -116,48 +116,50 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
 
   const results = searching && here === undefined;
   const shown = results ? (found?.found.hits ?? []) : (lines?.hits ?? []);
+  const total = found?.found.total ?? 0;
+  const state = !results
+    ? here === undefined
+      ? t("From {date}, {time}", { date: say.date(dayOf(moment), true), time: say.clock(moment) })
+      : null
+    : !found
+      ? t("Searching…")
+      : !total
+        ? t("Nobody wrote that in this period. Try a shorter word.")
+        : total > found.found.hits.length
+          ? t("{number} messages, the first {shown} are listed", { number: say.number(total), shown: say.number(found.found.hits.length) })
+          : plural(total, "{number} message", "{number} messages", { number: say.number(total) });
   return (
     <section className="messages" aria-label={t("Messages")}>
-      <div className="messages-search">
-        <label className="search">
-          <Search size={19} aria-hidden="true" />
-          <span className="hidden-text">Search in the messages</span>
-          <input type="search" data-search-field="" value={query} placeholder={t("Search in the messages")} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <label>
-          <span className="hidden-text">Written by</span>
-          <select value={who ?? ""} onChange={(event) => setWho(event.target.value === "" ? undefined : Number(event.target.value))} disabled={!searching}>
-            <option value="">{t("Everybody")}</option>
-            {figures.people.map(({ id }) => (
-              <option key={id} value={id}>
-                {whoIs(figures, look, id)}
-                {found ? ` (${say.number(found.found.people.find(([person]) => person === id)?.[1] ?? 0)})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="messages-state" role="status">
-        {results
-          ? found
-            ? found.found.total
-              ? found.found.total > found.found.hits.length
-                ? t("{number} messages, the first {shown} are listed", { number: say.number(found.found.total), shown: say.number(found.found.hits.length) })
-                : plural(found.found.total, "{number} message", "{number} messages", { number: say.number(found.found.total) })
-              : t("Nobody wrote that in this period. Try a shorter word.")
-            : t("Searching…")
-          : here !== undefined
-            ? null
-            : t("From {date}, {time}", { date: say.date(dayOf(moment), true), time: say.clock(moment) })}
+      <label className="search">
+        <Search size={19} aria-hidden="true" />
+        <span className="hidden-text">Search in the messages</span>
+        <input type="search" data-search-field="" value={query} placeholder={t("Search")} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      <div className="messages-state">
+        <p role="status">{state}</p>
+        {results ? (
+          <label>
+            <span className="hidden-text">Written by</span>
+            <select value={who ?? ""} onChange={(event) => setWho(event.target.value === "" ? undefined : Number(event.target.value))}>
+              <option value="">{t("Everybody")}</option>
+              {figures.people.map(({ id }) => (
+                <option key={id} value={id}>
+                  {whoIs(figures, look, id)}
+                  {found ? ` (${say.number(found.found.people.find(([person]) => person === id)?.[1] ?? 0)})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {here !== undefined ? (
           <button type="button" className="key slim" onClick={() => setHere(undefined)}>
             <ArrowLeft size={17} aria-hidden="true" className="turns" />
             Back to the results
           </button>
         ) : null}
-      </p>
+      </div>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable with the keyboard */}
-      <div className="messages-list" ref={list} tabIndex={0} role="group" aria-label={t("Messages")} data-user-content="">
+      <section className="messages-list" ref={list} tabIndex={0} aria-label={t("List of messages")} data-user-content="">
         <ol>
           {shown.map((hit, index) => {
             const day = dayOf(hit.at);
@@ -197,7 +199,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
             {t("Read on")}
           </button>
         ) : null}
-      </div>
+      </section>
     </section>
   );
 }

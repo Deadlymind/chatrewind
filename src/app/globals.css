@@ -28,6 +28,7 @@
   --body: var(--font-suse), system-ui, sans-serif;
   --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --side: clamp(20px, 3.4vw, 56px);
+  --top: 72px;
 
   --k-paper: var(--paper);
   --k-ink: var(--ink);
@@ -51,6 +52,11 @@
   --key-side: #0b0e24;
   --window: #0b0e24;
   --focus: #ffdf85;
+}
+@media (max-width: 900px) {
+  :root {
+    --top: 60px;
+  }
 }
 /* Dela Gothic One draws Latin, Greek, Cyrillic, Vietnamese and Japanese. The others get the heaviest cut they have. */
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ko"], [lang="zh"]) {

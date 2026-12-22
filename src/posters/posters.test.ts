@@ -3,6 +3,7 @@ import { find, halvesOf, compare, daysOf } from "@/engine/findings";
 import { assemble, openFiles, readText } from "@/engine/open";
 import type { Chat } from "@/engine/types";
 import { sampleFile } from "@/sample-file";
+import { longWords, swollen } from "../../e2e/extremes";
 import { widthOf } from "./measure";
 import { draw, drawDay, type Figures, formats, type Look, readable, trackIds } from "./scenes";
 import type { Scene } from "./sheet";
@@ -69,12 +70,15 @@ describe("what can be read", () => {
   });
 });
 
+// The widths these tests count with are compared with the real fonts in e2e/widths.spec.ts, and
+// e2e/edges.spec.ts measures finished posters in the browser.
 describe("nothing leaves the paper", () => {
   const inside = (scene: Scene) =>
     textsOf(scene).flatMap(({ text, x, y, size, face, weight, anchor }) => {
       const width = widthOf(text, face, weight) * size;
       const left = anchor === "start" ? x : anchor === "middle" ? x - width / 2 : x - width;
-      return left < 20 || left + width > scene.width - 20 || y - size * 0.7 < 0 || y > scene.height ? [`${text} ${Math.round(left)} to ${Math.round(left + width)}, ${Math.round(y)}`] : [];
+      const gap = face === "figure" ? 40 : 14;
+      return left < gap || left + width > scene.width - gap || y - size * 0.7 < 0 || y > scene.height ? [`${text} ${Math.round(left)} to ${Math.round(left + width)}, ${Math.round(y)}`] : [];
     });
   // A chat of two people, one of a single evening, and one with very long names and large figures.
   const line = (at: number, name: string, text: string) => `[${new Date(at).toISOString().slice(0, 19).replace("T", " ")}] ${name}: ${text}`;
@@ -89,7 +93,32 @@ describe("nothing leaves the paper", () => {
     ["two people", write(400, 3 * 3_600_000, ["Ada", "Bob"])],
     ["one evening", write(60, 60_000, ["Ada", "Bob", "Cid"])],
     ["long names", write(30_000, 2_000_000, ["Maximiliane von Hohenzollern-Sigmaringen", "Bartholomew Featherstonehaugh", "Конституция Александровна", "Ng"])],
+    ["eight digits and long words", swollen(club, Object.values(longWords).flatMap(({ words }) => words))],
   ];
+  test("a figure is as large as its paper allows, and no larger", () => {
+    const figureOf = (total: number) => textsOf(draw("total", { ...club, total }, look, "tomato")).find(({ face }) => face === "figure");
+    for (const total of [7, 214, 3594, 98_765, 1_234_567, 23_456_789]) {
+      const shape = figureOf(total);
+      if (!shape) throw new Error("no figure");
+      const right = shape.x + widthOf(shape.text, "figure") * shape.size;
+      expect(right).toBeLessThan(1080 - 71);
+      // Large figures use the whole line.
+      if (total > 3000) expect(right).toBeGreaterThanOrEqual(1080 - 73);
+    }
+  });
+  test("every poster has a place of its own, and the whole tape comes last", () => {
+    for (const [, figures] of cases) {
+      const stops = stopsOf(figures, open);
+      const { size, counts } = figures.bars;
+      expect(stops[stops.length - 1].track).toBe("total");
+      expect(stops[stops.length - 1].place).toBeLessThan(figures.perDay.length);
+      stops.slice(1).forEach(({ place }, index) => {
+        expect(place - stops[index].place).toBeGreaterThanOrEqual(0.6 * size);
+      });
+      // Whatever happened, happened between the first and the last message.
+      if (size < 1) expect(stops[stops.length - 1].place).toBe((counts.findLastIndex(Boolean) + 0.5) * size);
+    }
+  });
   for (const [name, figures] of cases)
     test.each(Object.keys(formats) as Look["format"][])(`${name}, %s`, (format) => {
       for (const view of [look, open]) {
