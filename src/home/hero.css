@@ -1,0 +1,193 @@
+.hero {
+  --bar: 156px;
+  --tall: clamp(300px, calc(100svh - 72px - var(--bar) - 20px), 780px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--tall) * 0.8) minmax(0, 1fr);
+  column-gap: clamp(24px, 3.2vw, 56px);
+}
+.hero .window {
+  grid-column: 1 / -1;
+}
+.hero-words {
+  align-self: end;
+  padding: 24px 0 44px;
+  padding-inline-start: var(--side);
+}
+.hero h1 {
+  font-size: clamp(38px, 4.35vw, 80px);
+}
+.hero-text {
+  margin-top: 22px;
+  max-width: 27em;
+  font-size: 18px;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 26px;
+  margin-top: 26px;
+}
+.hero-sample {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+.hero-note {
+  margin-top: 20px;
+  max-width: 24em;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+/* The posters come out of the slot above the window. */
+.stage {
+  position: relative;
+  height: calc(var(--tall) + 20px);
+  overflow: hidden;
+}
+.rise {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  will-change: transform;
+}
+.rise.other {
+  transform: translateY(103%);
+  visibility: hidden;
+  transition:
+    transform 0.24s ease-out,
+    visibility 0s 0.24s;
+}
+.rise.other[data-up] {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.24s ease-out;
+}
+
+.hero-panel {
+  align-self: end;
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  padding: 24px 0 44px;
+  padding-inline-end: var(--side);
+}
+.hero-place {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hero-date {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hero-why {
+  min-height: 11.6em;
+}
+.hero-why h2 {
+  font-size: 25px;
+  line-height: 1.12;
+}
+.hero-why p {
+  margin-top: 8px;
+  max-width: 23em;
+  color: var(--muted);
+}
+
+@media (max-width: 1080px) {
+  .hero {
+    --tall: clamp(300px, calc(100svh - 72px - var(--bar) - 250px), 560px);
+    grid-template-columns: calc(var(--tall) * 0.8) minmax(0, 1fr);
+    padding-inline-start: 0;
+  }
+  .hero-words {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 12px 40px;
+    padding: 20px var(--side) 28px;
+  }
+  .hero h1 {
+    grid-row: 1 / 4;
+    font-size: clamp(40px, 7.4vw, 76px);
+  }
+  .hero-text,
+  .hero-actions,
+  .hero-note {
+    margin: 0;
+  }
+  .stage {
+    margin-inline-start: var(--side);
+  }
+  .hero-panel {
+    padding-inline-start: 0;
+  }
+}
+
+/* On a phone the pieces are put in a new order: the tape first, the reading below it. */
+@media (max-width: 640px) {
+  .hero {
+    --bar: 120px;
+    --tall: clamp(270px, calc(100svh - 60px - var(--bar) - 290px), 440px);
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-words,
+  .hero-panel {
+    display: contents;
+  }
+  .hero h1 {
+    order: 1;
+    padding: 6px 20px 16px;
+    font-size: clamp(33px, 10.3vw, 46px);
+  }
+  .stage {
+    order: 2;
+    align-self: center;
+    width: calc(var(--tall) * 0.8);
+    height: calc(var(--tall) + 6px);
+    margin: 0;
+  }
+  .hero .window {
+    order: 3;
+  }
+  .hero-place,
+  .hero .transport {
+    order: 4;
+  }
+  .hero-place {
+    margin: 16px 20px 0;
+  }
+  .hero .transport {
+    margin: 12px 20px 0;
+  }
+  .hero .transport .key {
+    flex: 1;
+  }
+  .hero-actions {
+    order: 5;
+    margin: 18px 20px 0;
+  }
+  .hero-actions .key {
+    width: 100%;
+  }
+  .hero-why {
+    order: 6;
+    min-height: 0;
+    margin: 28px 20px 0;
+  }
+  .hero-save {
+    order: 7;
+    margin: 18px 20px 0;
+  }
+  .hero-text {
+    order: 8;
+    margin: 32px 20px 0;
+  }
+  .hero-note {
+    order: 9;
+    margin: 12px 20px 0;
+  }
+}

@@ -1,0 +1,70 @@
+// Numbers, dates and lengths of time in the visitor's language. English is spelled out here,
+// because the build and the browser may know different versions of its rules.
+import { DAY } from "@/engine/clock";
+import { locale, plural, t } from "@/i18n";
+
+const longMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const longDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const formats = new Map<string, Intl.DateTimeFormat>();
+function through(options: Intl.DateTimeFormatOptions, day: number): string {
+  const key = `${locale()} ${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale(), { ...options, timeZone: "UTC", numberingSystem: "latn" });
+    formats.set(key, format);
+  }
+  return format.format(day * DAY);
+}
+const inEnglish = (): boolean => locale() === "en";
+const partsOf = (day: number) => {
+  const when = new Date(day * DAY);
+  return { date: when.getUTCDate(), month: when.getUTCMonth(), year: when.getUTCFullYear() };
+};
+
+// 0 to 9 in every language: the figures are set in a typeface that draws no others.
+export const number = (value: number, digits = 0): string => value.toLocaleString(inEnglish() ? "en-GB" : locale(), { maximumFractionDigits: digits, minimumFractionDigits: 0, numberingSystem: "latn" });
+export const percent = (part: number, whole: number): string => {
+  const share = whole ? part / whole : 0;
+  const digits = share > 0 && share < 0.1 ? 1 : 0;
+  return inEnglish() ? `${number(share * 100, digits)}%` : share.toLocaleString(locale(), { style: "percent", maximumFractionDigits: digits, numberingSystem: "latn" });
+};
+
+/** 13 September, and the year when it is asked for. */
+export function date(day: number, year = false): string {
+  if (!inEnglish()) return through({ day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) }, day);
+  const parts = partsOf(day);
+  return `${parts.date} ${longMonths[parts.month]}${year ? ` ${parts.year}` : ""}`;
+}
+export function shortDate(day: number, year = false): string {
+  if (!inEnglish()) return through({ day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) }, day);
+  const parts = partsOf(day);
+  return `${parts.date} ${longMonths[parts.month].slice(0, 3)}${year ? ` ${parts.year}` : ""}`;
+}
+export const month = (day: number, length: "long" | "short" = "long"): string => (inEnglish() ? longMonths[partsOf(day).month].slice(0, length === "long" ? undefined : 3) : through({ month: length }, day));
+export const yearOf = (day: number): string => String(partsOf(day).year);
+
+/** A month, a quarter or a year, as a heading. */
+export function span({ first, unit }: { first: number; unit: "month" | "quarter" | "year" }): string {
+  if (unit === "year") return yearOf(first);
+  if (unit === "quarter") return `${month(first, "short")} ${yearOf(first)}`;
+  return month(first);
+}
+
+/** Monday is 0. */
+export const weekday = (index: number, length: "long" | "short" = "long"): string => (inEnglish() ? longDays[index].slice(0, length === "long" ? undefined : 3) : through({ weekday: length }, 4 + index));
+/** The hour as a clock shows it: 20:00. */
+export const hour = (value: number): string => `${String(value).padStart(2, "0")}:00`;
+export const clock = (at: number): string => new Date(at).toISOString().slice(11, 16);
+
+/** A length of time in its largest fitting unit. */
+export function length(seconds: number): string {
+  if (seconds < 60) return plural(Math.round(seconds), "{count} second", "{count} seconds");
+  if (seconds < 3570) return plural(Math.round(seconds / 60), "{count} minute", "{count} minutes");
+  if (seconds < 172_800) return plural(Math.round(seconds / 3600), "{count} hour", "{count} hours");
+  return plural(Math.floor(seconds / 86_400), "{count} day", "{count} days");
+}
+export function shortLength(seconds: number): string {
+  if (seconds < 60) return t("{count} s", { count: Math.round(seconds) });
+  if (seconds < 3570) return t("{count} min", { count: Math.round(seconds / 60) });
+  return t("{count} h", { count: number(seconds / 3600, seconds < 36_000 ? 1 : 0) });
+}

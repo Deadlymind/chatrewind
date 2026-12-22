@@ -1,0 +1,160 @@
+/* The window of the cassette is dark in both themes: there is tape behind it. */
+.window {
+  --reel: 1;
+  position: relative;
+  height: 156px;
+  overflow: hidden;
+  background: var(--window);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  direction: ltr;
+}
+.window:active {
+  cursor: grabbing;
+}
+.window:focus-visible {
+  outline: 4px solid var(--butter);
+  outline-offset: -4px;
+}
+.strip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: -56px;
+  max-width: none;
+  overflow: visible;
+  will-change: transform;
+}
+.strip-tape {
+  fill: var(--tape);
+}
+.strip-waves {
+  fill: #ffffff;
+}
+.strip-month {
+  fill: #cdd5f7;
+  font: 650 14px/1 var(--body);
+}
+.strip-ticks {
+  stroke: #cdd5f7;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+}
+.strip-hit {
+  fill: var(--butter);
+}
+.strip-cut {
+  stroke: var(--butter);
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+}
+.reel {
+  position: absolute;
+  top: 50%;
+  width: 300px;
+  height: 300px;
+  margin-top: -150px;
+  transform: scale(var(--reel));
+}
+.reel.left {
+  left: -62px;
+}
+.reel.right {
+  right: -62px;
+}
+.reel-pack {
+  fill: var(--tape);
+  stroke: var(--window);
+  stroke-width: 5;
+}
+.reel-hub {
+  fill: #ffffff;
+}
+.reel-hole {
+  fill: var(--window);
+}
+.playhead {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--tomato);
+  box-shadow: 0 0 0 1.5px var(--window);
+  pointer-events: none;
+}
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 26px;
+  height: 18px;
+  margin-left: -13px;
+  background: var(--tomato);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+}
+
+@media (max-width: 760px) {
+  .window {
+    --reel: 0.56;
+    height: 120px;
+  }
+  .reel.left {
+    left: -118px;
+  }
+  .reel.right {
+    right: -118px;
+  }
+}
+
+/* The tape counter: three wheels with the digits 0 to 9, moved from the outside. */
+.counter {
+  display: inline-flex;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #ffffff;
+  direction: ltr;
+}
+:root.dark .counter {
+  background: #0b0e24;
+}
+.counter > span {
+  display: block;
+  width: 1.02em;
+  height: 1.3em;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #2c3368;
+  font: 400 34px/1.3 var(--font-dela), "Arial Black", sans-serif;
+  text-align: center;
+}
+.counter i {
+  display: block;
+  font-style: normal;
+  will-change: transform;
+}
+.counter b {
+  display: block;
+  height: 1.3em;
+  font-weight: 400;
+}
+
+/* The keys of the deck. */
+.transport {
+  display: inline-flex;
+  gap: 4px;
+}
+.transport .key {
+  width: 58px;
+  min-height: 50px;
+  padding: 0;
+  border-radius: 4px;
+}
+.transport .key.play {
+  width: 74px;
+}

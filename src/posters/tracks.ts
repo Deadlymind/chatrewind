@@ -1,0 +1,276 @@
+// What is on the tape: every poster with its title, what exactly it counts, where on the tape
+// it belongs, the figures behind it, and the reason when there is nothing to show.
+import { dayOf } from "@/engine/clock";
+import { type Kind, mediaKinds } from "@/engine/types";
+import { plural, t } from "@/i18n";
+import type { SchemeName } from "./palette";
+import * as say from "./say";
+import { countOf, type Figures, type Look, type TrackId, trackIds, whoIs } from "./scenes";
+
+type View = Pick<Look, "names" | "nicknames" | "words" | "dates">;
+export type Row = { name: string; value: string; share?: number; own?: boolean };
+export type Track = {
+  title: (figures: Figures) => string;
+  /** What is counted, in one or two sentences. */
+  means: () => string;
+  colour: SchemeName;
+  /** The day at which the tape stops for it. */
+  at: (figures: Figures) => number;
+  /** Whether it belongs to exactly that day, or only somewhere near it. */
+  exact?: boolean;
+  /** Why there is nothing to show. */
+  missing?: (figures: Figures, view: View) => string | undefined;
+  /** The poster in one sentence. */
+  says: (figures: Figures, view: View) => string;
+  rows: (figures: Figures, view: View) => Row[];
+};
+
+const person = (figures: Figures, view: View, id: number) => whoIs(figures, view, id);
+const share = (rows: Row[], sizes: number[]): Row[] => {
+  const most = Math.max(1, ...sizes);
+  return rows.map((row, index) => ({ ...row, share: sizes[index] / most }));
+};
+const people = (figures: Figures, view: View, count: (one: Figures["people"][number]) => number, text: (one: Figures["people"][number]) => string = (one) => say.number(count(one))): Row[] => {
+  const list = [...figures.people].filter((one) => count(one) > 0).sort((a, b) => count(b) - count(a) || a.id - b.id);
+  return share(
+    list.map((one) => ({ name: person(figures, view, one.id), value: text(one), own: view.names || Boolean(view.nicknames[one.id]) })),
+    list.map(count),
+  );
+};
+const alone = (figures: Figures) => (figures.people.length < 2 ? t("This needs at least two people.") : undefined);
+const gapDays = (gap: { from: number; to: number }) => (gap.to - gap.from) / 1000;
+
+export const tracks: Record<TrackId, Track> = {
+  total: {
+    title: () => t("The whole tape"),
+    means: () => t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out."),
+    colour: "tomato",
+    at: (figures) => figures.last,
+    exact: true,
+    says: (figures) => plural(figures.total, "{number} message", "{number} messages", { number: say.number(figures.total) }),
+    rows: (figures) => [
+      { name: t("Messages"), value: say.number(figures.total) },
+      { name: t("Messages per day"), value: say.number(figures.total / figures.perDay.length, 1) },
+      { name: t("Days with messages"), value: `${say.number(figures.activeDays)} / ${say.number(figures.perDay.length)}` },
+      { name: t("Words"), value: say.number(figures.words.total) },
+      { name: t("Conversations"), value: say.number(figures.conversations) },
+      { name: t("People"), value: say.number(figures.people.length) },
+    ],
+  },
+  hour: {
+    title: () => t("The busiest hour"),
+    means: () => t("The single hour with the most messages, from full hour to full hour. Each bar is one minute."),
+    colour: "butter",
+    at: (figures) => dayOf(figures.hour.at),
+    exact: true,
+    says: (figures) => plural(figures.hour.total, "{time}: {number} message in sixty minutes", "{time}: {number} messages in sixty minutes", { time: say.clock(figures.hour.at), number: say.number(figures.hour.total) }),
+    rows: (figures, view) => [
+      ...(view.dates ? [{ name: t("Day"), value: say.date(dayOf(figures.hour.at), true) }] : []),
+      { name: t("Hour"), value: `${say.clock(figures.hour.at)}–${say.clock(figures.hour.at + 3_600_000)}` },
+      { name: t("Messages"), value: say.number(figures.hour.total) },
+      { name: t("Fullest minute"), value: say.number(Math.max(...figures.hour.minutes)) },
+      { name: t("Minutes without a message"), value: say.number(figures.hour.minutes.filter((count) => !count).length) },
+    ],
+  },
+  day: {
+    title: () => t("The loudest day"),
+    means: () => t("The day with the most messages. Each dot is one message, in the order in which they were written."),
+    colour: "navy",
+    at: (figures) => figures.day.day,
+    exact: true,
+    says: (figures) => plural(figures.day.total, "{number} message in a single day", "{number} messages in a single day", { number: say.number(figures.day.total) }),
+    rows: (figures, view) => {
+      const list = figures.perDay
+        .map((count, index) => ({ day: figures.first + index, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8)
+        .filter(({ count }) => count);
+      return share(
+        list.map(({ day, count }, index) => ({ name: view.dates ? say.date(day, true) : t("Place {number}", { number: index + 1 }), value: say.number(count) })),
+        list.map(({ count }) => count),
+      );
+    },
+  },
+  silence: {
+    title: () => t("The longest silence"),
+    means: () => t("The longest time between two messages. Each row is a day; the empty rows are the silence."),
+    colour: "white",
+    at: (figures) => (figures.silences[0] ? Math.floor((dayOf(figures.silences[0].from) + dayOf(figures.silences[0].to)) / 2) : figures.first),
+    exact: true,
+    missing: (figures) => (figures.silences[0] && gapDays(figures.silences[0]) >= 86_400 ? undefined : t("There was never a whole day of silence.")),
+    says: (figures) => t("{time} without a word", { time: say.length(gapDays(figures.silences[0])) }),
+    rows: (figures, view) =>
+      share(
+        figures.silences.map((gap) => ({ name: view.dates ? t("until {date}, ended by {name}", { date: say.shortDate(dayOf(gap.to), true), name: person(figures, view, gap.who) }) : t("ended by {name}", { name: person(figures, view, gap.who) }), value: say.length(gapDays(gap)), own: view.names })),
+        figures.silences.map(gapDays),
+      ),
+  },
+  streak: {
+    title: () => t("Days in a row"),
+    means: () => t("The longest run of days on which somebody wrote something."),
+    colour: "mint",
+    at: (figures) => (figures.streaks[0] ? figures.streaks[0].first + figures.streaks[0].days - 1 : figures.first),
+    exact: true,
+    missing: (figures) => ((figures.streaks[0]?.days ?? 0) > 1 ? undefined : t("There were never two days in a row.")),
+    says: (figures) => plural(figures.streaks[0].days, "{number} day in a row", "{number} days in a row", { number: say.number(figures.streaks[0].days) }),
+    rows: (figures, view) =>
+      share(
+        figures.streaks.map((run, index) => ({ name: view.dates ? t("{first} to {last}", { first: say.shortDate(run.first, true), last: say.shortDate(run.first + run.days - 1, true) }) : t("Place {number}", { number: index + 1 }), value: plural(run.days, "{number} day", "{number} days", { number: say.number(run.days) }) })),
+        figures.streaks.map((run) => run.days),
+      ),
+  },
+  first: {
+    title: (figures) => (figures.people.length === 2 ? t("Quickest to answer") : t("First to answer")),
+    means: () => t("After eight hours of silence a new conversation begins. This is who answers first, and how long everybody usually takes to answer somebody else: half of their answers came faster."),
+    colour: "sky",
+    at: (figures) => figures.places.first,
+    missing: (figures) => alone(figures) ?? (figures.people.length === 2 ? (figures.people.some((one) => one.reply >= 0) ? undefined : t("There were too few answers.")) : figures.people.some((one) => one.firsts) ? undefined : t("There were too few answers.")),
+    says: (figures, view) => {
+      if (figures.people.length === 2) {
+        const [quick] = figures.people.filter((one) => one.reply >= 0).sort((a, b) => a.reply - b.reply);
+        return t("{name} usually answers after {time}", { name: person(figures, view, quick.id), time: say.length(quick.reply) });
+      }
+      const [best] = [...figures.people].sort((a, b) => b.firsts - a.firsts);
+      return t("{name} answers first in {share} of all conversations", { name: person(figures, view, best.id), share: say.percent(best.firsts, figures.people.reduce((sum, one) => sum + one.firsts, 0)) });
+    },
+    rows: (figures, view) => people(figures, view, (one) => one.firsts, (one) => (one.reply < 0 ? say.number(one.firsts) : `${say.number(one.firsts)} (${say.shortLength(one.reply)})`)),
+  },
+  starter: {
+    title: () => t("Who starts talking"),
+    means: () => t("The first message after eight hours of silence starts a conversation. A larger bubble means more of them."),
+    colour: "tomato",
+    at: (figures) => figures.places.starter,
+    missing: alone,
+    says: (figures, view) => {
+      const [best] = [...figures.people].sort((a, b) => b.starts - a.starts);
+      return plural(best.starts, "{name} opened {number} of {total} conversations", "{name} opened {number} of {total} conversations", { number: say.number(best.starts), name: person(figures, view, best.id), total: say.number(figures.conversations) });
+    },
+    rows: (figures, view) => people(figures, view, (one) => one.starts),
+  },
+  share: {
+    title: () => t("Who wrote how much"),
+    means: () => t("Everybody’s share of all messages. The height of each band is exact."),
+    colour: "white",
+    at: (figures) => figures.places.share,
+    missing: alone,
+    says: (figures, view) => t("{name} wrote {share} of all messages", { name: person(figures, view, figures.people[0].id), share: say.percent(figures.people[0].messages, figures.total) }),
+    rows: (figures, view) => people(figures, view, (one) => one.messages, (one) => `${say.number(one.messages)} (${say.percent(one.messages, figures.total)})`),
+  },
+  week: {
+    title: () => t("The usual hour"),
+    means: () => t("All messages by weekday and hour. The widest bar is the hour of the week at which most is written."),
+    colour: "sky",
+    at: (figures) => figures.places.week,
+    says: (figures) => {
+      const cells = figures.week.flat();
+      const best = cells.indexOf(Math.max(...cells));
+      return t("{weekday}, {time}", { weekday: say.weekday(Math.floor(best / 24)), time: say.hour(best % 24) });
+    },
+    rows: (figures) => {
+      const sums = figures.week.map((row) => row.reduce((sum, count) => sum + count, 0));
+      return share(
+        sums.map((sum, index) => ({ name: say.weekday(index), value: say.number(sum) })),
+        sums,
+      );
+    },
+  },
+  night: {
+    title: () => t("After midnight"),
+    means: () => t("Messages between midnight and five in the morning, one star for each, placed at the minute it was sent."),
+    colour: "navy",
+    at: (figures) => figures.places.night,
+    missing: (figures) => (figures.nights.total ? undefined : t("Nobody wrote between midnight and five.")),
+    says: (figures) => plural(figures.nights.total, "{number} message between midnight and five", "{number} messages between midnight and five", { number: say.number(figures.nights.total) }),
+    rows: (figures, view) => people(figures, view, (one) => one.nights),
+  },
+  emoji: {
+    title: () => t("The favourite emoji"),
+    means: () => t("How often each emoji was sent. Skin tones count as emoji of their own."),
+    colour: "mint",
+    at: (figures) => figures.places.emoji,
+    missing: (figures) => (figures.emoji.total ? undefined : t("There are no emoji in this period.")),
+    says: (figures) => `${figures.emoji.top[0][0]} × ${say.number(figures.emoji.top[0][1])}`,
+    rows: (figures, view) => [
+      ...share(
+        figures.emoji.top.map(([mark, count]) => ({ name: mark, value: say.number(count), own: true })),
+        figures.emoji.top.map(([, count]) => count),
+      ),
+      ...people(figures, view, (one) => one.emoji).slice(0, 5),
+    ],
+  },
+  words: {
+    title: (figures) => (figures.words.spans[0]?.unit === "quarter" ? t("The word of the quarter") : figures.words.spans[0]?.unit === "year" ? t("The word of the year") : t("The word of the month")),
+    means: () => t("The word that sets each month apart: used often then, and much less in all the others. Names, links and small words such as “and” do not count."),
+    colour: "tomato",
+    at: (figures) => {
+      const best = figures.words.spans.reduce<{ first: number; last: number; messages: number } | undefined>((most, span) => (span.messages > (most?.messages ?? 0) ? span : most), undefined);
+      return best ? Math.floor((best.first + best.last) / 2) : figures.first;
+    },
+    missing: (figures, view) => (!view.words ? t("Words are covered. Uncover them at the top to see this poster.") : figures.words.spans.length ? undefined : t("No word was used often enough.")),
+    says: (figures) => {
+      const best = figures.words.spans.reduce((most, span) => (span.messages > most.messages ? span : most));
+      return `${say.span(best)}: ${best.word}`;
+    },
+    rows: (figures, view) =>
+      view.words
+        ? share(
+            figures.words.spans.map((span) => ({ name: say.span(span), value: `${span.word} (${say.number(span.messages)})`, own: true })),
+            figures.words.spans.map((span) => span.messages),
+          )
+        : [],
+  },
+  media: {
+    title: () => t("Sent without words"),
+    means: () => t("Photos, videos, voice messages, stickers and links, one shape for each. If the export only says that something was left out, it counts as an attachment."),
+    colour: "butter",
+    at: (figures) => figures.places.media,
+    missing: (figures) => (figures.mediaTotal + figures.links.total ? undefined : t("Nothing but words was sent.")),
+    says: (figures) => countOf("media", figures.mediaTotal),
+    rows: (figures, view) => {
+      const kinds = ([...mediaKinds, "link"] as const).map((kind) => ({ kind, count: kind === "link" ? figures.links.total : figures.media[kind as Exclude<Kind, "text"> & keyof Figures["media"]] })).filter((one) => one.count);
+      return [
+        ...share(
+          kinds.map(({ kind, count }) => ({ name: countOf(kind, count), value: "" })),
+          kinds.map(({ count }) => count),
+        ),
+        ...(view.words ? figures.links.sites.map(([site, count]) => ({ name: site, value: say.number(count), own: true })) : []),
+        ...people(figures, view, (one) => one.media + one.links).slice(0, 5),
+      ];
+    },
+  },
+  versus: {
+    title: () => t("Two parts, side by side"),
+    means: () => t("The period cut in two and measured twice. Move the cut on the tape to compare other parts."),
+    colour: "tomato",
+    at: (figures) => figures.parts?.[1].first ?? figures.first,
+    exact: true,
+    missing: (figures) => (figures.parts?.every((part) => part.total) ? undefined : t("One of the two parts has no messages.")),
+    says: (figures) => t("{first} and then {second} messages", { first: say.number(figures.parts?.[0].total ?? 0), second: say.number(figures.parts?.[1].total ?? 0) }),
+    rows: () => [],
+  },
+};
+
+export type Stop = { track: TrackId; place: number };
+
+/**
+ * Where on the tape each poster is let in, in days from its beginning. What happened on a certain
+ * day stays there; the rest moves aside until no two of them share a spot.
+ */
+export function stopsOf(figures: Figures, view: View, wanted: readonly TrackId[] = trackIds, apart = 4): Stop[] {
+  const there = wanted.filter((id) => !tracks[id].missing?.(figures, view));
+  const length = figures.perDay.length;
+  const room = Math.min(apart, length / (there.length + 1));
+  const placed: Stop[] = [];
+  const free = (place: number) => placed.every((stop) => Math.abs(stop.place - place) >= room - 0.001);
+  for (const track of [...there].sort((a, b) => Number(tracks[b].exact ?? false) - Number(tracks[a].exact ?? false))) {
+    const ideal = Math.min(length - 0.5, Math.max(0.5, tracks[track].at(figures) - figures.first + 0.5));
+    let place = ideal;
+    const step = Math.max(0.5, Math.min(1, room / 2));
+    for (let away = step; !free(place) && away < length * 2; away += step) {
+      const sides = [ideal - away, ideal + away].filter((side) => side >= 0.5 && side <= length - 0.5);
+      place = sides.find(free) ?? place;
+    }
+    placed.push({ track, place });
+  }
+  return placed.sort((a, b) => a.place - b.place);
+}

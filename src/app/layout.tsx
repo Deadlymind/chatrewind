@@ -1,27 +1,38 @@
-import { LanguageRuntime } from "./language";
-import type { Metadata } from "next";
-import "@fontsource-variable/dm-sans/index.css";
-import "@fontsource-variable/space-grotesk/index.css";
-import "./globals.css";
-import { product as p } from "./product";
+import type { Metadata, Viewport } from "next";
+import { Dela_Gothic_One, SUSE } from "next/font/google";
+import type { ReactNode } from "react";
+import { Arrive } from "@/kit/Arrive";
 import { Shell } from "./chrome";
+import { LanguageRuntime } from "./language";
+import { share, site } from "./site";
+import "./globals.css";
+import "./chrome.css";
+
+const display = Dela_Gothic_One({ weight: "400", subsets: ["latin"], variable: "--font-dela", display: "swap" });
+const text = SUSE({ subsets: ["latin", "latin-ext"], variable: "--font-suse", display: "swap" });
+
+const title = "ChatRewind: wind back a year of a chat";
 export const metadata: Metadata = {
-  metadataBase: new URL(p.url),
-  title: p.name + " — " + p.headline.replace(/\.$/, ""),
-  description: p.guide,
+  metadataBase: new URL(site.address),
+  title,
+  description: site.description,
   alternates: { canonical: "/" },
-  openGraph: {
-    title: p.name,
-    description: p.headline,
-    url: p.url,
-    type: "website",
-  },
-  twitter: { card: "summary_large_image" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph: { ...share, images: [...share.images], title, description: site.description, url: site.address },
+  twitter: { card: "summary_large_image", title, description: site.description, images: ["/social/en.png"] },
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#edf1fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#151937" },
+  ],
+};
+
+export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
       <body>
+        <Arrive />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

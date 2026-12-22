@@ -1,0 +1,168 @@
+.year {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr);
+  gap: 20px clamp(20px, 3vw, 48px);
+  align-items: center;
+  padding: clamp(64px, 7vw, 104px) var(--side) clamp(64px, 6vw, 92px);
+  background: var(--navy);
+  color: #ffffff;
+}
+:root.dark .year {
+  background: #0b0e24;
+}
+.year :focus-visible {
+  outline-color: var(--butter);
+}
+.year-words {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 48px;
+  align-items: end;
+}
+.year-words p {
+  max-width: 34em;
+  font-size: 18px;
+}
+.ring-box {
+  position: relative;
+}
+.ring {
+  width: 100%;
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
+}
+.ring:active {
+  cursor: grabbing;
+}
+.ring-first {
+  fill: var(--butter);
+}
+.ring-second {
+  fill: var(--sky);
+}
+.ring-month {
+  fill: #cdd5f7;
+  font: 650 17px/1 var(--body);
+}
+.ring-start {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.ring-cut {
+  stroke: var(--tomato);
+  stroke-width: 5;
+}
+.ring-knob {
+  fill: var(--tomato);
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.ring-grip {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.ring-change {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  width: 36%;
+  margin: auto;
+  text-align: center;
+  pointer-events: none;
+}
+.ring-change strong {
+  font: 400 clamp(26px, 3.4vw, 50px)/1 var(--font-dela), "Arial Black", sans-serif;
+}
+.ring-change span {
+  max-width: 9.5em;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.ring-side h3 {
+  font-size: 22px;
+}
+.ring-side.first h3,
+.ring-side.first strong {
+  color: var(--butter);
+}
+.ring-side.second h3,
+.ring-side.second strong {
+  color: var(--sky);
+}
+.ring-total {
+  margin-top: 14px;
+  font-weight: 600;
+}
+.ring-total strong {
+  display: block;
+  font: 400 clamp(42px, 5.4vw, 82px)/1 var(--font-dela), "Arial Black", sans-serif;
+}
+.ring-side dl {
+  margin-top: 20px;
+}
+.ring-side dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 9px;
+  border-top: 1px solid #474f87;
+}
+.ring-side dd {
+  font-weight: 700;
+  text-align: end;
+}
+.year-open {
+  grid-column: 2;
+  justify-self: center;
+  margin-top: 12px;
+  --key: #ffffff;
+  --key-side: #7a83ad;
+  color: var(--navy);
+}
+
+@media (max-width: 1080px) {
+  .year {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .ring-box {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    width: min(100%, 560px);
+  }
+  .year-open {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  .year {
+    padding-inline: 20px;
+  }
+  .year-words {
+    grid-template-columns: 1fr;
+  }
+  .ring-side {
+    display: grid;
+  }
+  .ring-side h3 {
+    min-height: 2.5em;
+    font-size: 18px;
+  }
+  .ring-side dl > div {
+    display: grid;
+    gap: 0;
+  }
+  .ring-side dd {
+    text-align: start;
+  }
+  .ring-change span {
+    font-size: 14px;
+  }
+}
