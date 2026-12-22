@@ -23,7 +23,7 @@ export function swollen(club: Figures, words: readonly string[]): Figures {
     media: Object.fromEntries(Object.entries(club.media).map(([kind, count]) => [kind, times(count)])) as Figures["media"],
     mediaTotal: times(club.mediaTotal),
     links: { ...club.links, total: times(club.links.total) },
-    words: { total: times(club.words.total), spans: club.words.spans.map((span, index) => ({ ...span, messages: times(span.messages), word: words[index % words.length] })) },
+    words: { total: times(club.words.total), spans: club.words.spans.map((span, index) => ({ ...span, messages: times(span.messages), word: words[index % words.length] })), top: club.words.top.map(([, count], index) => [words[index % words.length], times(count)]) },
     ...(club.parts ? { parts: club.parts.map((part) => ({ ...part, total: times(part.total), perDay: times(part.perDay), word: words[0] })) as unknown as NonNullable<Figures["parts"]> } : {}),
   };
 }

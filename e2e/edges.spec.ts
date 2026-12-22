@@ -126,8 +126,10 @@ test("figures of eight digits fit as well", async ({ page }) => {
   if (!("chat" in opened)) throw new Error("the sample is one chat");
   const club = swollen({ ...find(opened.chat), parts: compare(opened.chat, halvesOf(daysOf(opened.chat))) }, longWords.de.words);
   const look: Look = { format: "portrait", names: true, words: true, dates: true, nicknames: {}, signed: true, rtl: false };
+  // Of a single month, the words that follow stand on the poster with their counts.
+  const month: typeof club = { ...club, words: { ...club.words, spans: club.words.spans.slice(0, 1) } };
   const texts = (Object.keys(formats) as Look["format"][]).flatMap((format) =>
-    trackIds.flatMap((id) => draw(id, club, { ...look, format }, tracks[id].colour).shapes.flatMap((shape) => (shape.s === "text" && shape.face !== "emoji" ? [{ ...shape, on: `${id} ${format}` }] : []))),
+    [...trackIds.map((id) => [id, club] as const), ["words", month] as const].flatMap(([id, figures]) => draw(id, figures, { ...look, format }, tracks[id].colour).shapes.flatMap((shape) => (shape.s === "text" && shape.face !== "emoji" ? [{ ...shape, on: `${id} ${format}` }] : []))),
   );
   await page.goto("/");
   await settle(page);
