@@ -169,9 +169,9 @@ export default function ChatRewind() {
     >
       <div className="row cr-head">
         <div>
-          <h1>Your chat, in rewind</h1>
+          <h1>Your chat in numbers</h1>
           <p className="muted">
-            Read the rhythms of a WhatsApp conversation without uploading it.
+            See when your WhatsApp chat is busiest without uploading it.
           </p>
         </div>
         <input
@@ -266,11 +266,11 @@ export default function ChatRewind() {
       <details className="cr-instructions">
         <summary>How to import a conversation</summary>
         <p>
-          In WhatsApp, open a conversation and choose Export chat from its
-          settings. Export without media and drop the .txt or .zip here (20 MB
-          maximum). Dates with ambiguous month and day numbers default to day
-          first. Unrecognized lines may be interpreted as part of the previous
-          message. Clearing the chat restores the fictional sample.
+          Open a chat in WhatsApp and choose “Export chat” in its settings.
+          Export without media, then drop the .txt or .zip file here (up to 20 MB).
+          If the day and month are ambiguous, the first number is treated as the
+          day. Unrecognized lines may be included in the previous message.
+          Clearing the chat here brings back the fictional sample.
         </p>
       </details>
       {s.total > 0 && (
@@ -317,7 +317,7 @@ export default function ChatRewind() {
                   icon: <Flame />,
                   title: "Longest streak",
                   num: fmt(s.streak),
-                  note: plural(s.streak, "day · through {date}", "days in a row · through {date}", {
+                  note: plural(s.streak, "day · {date}", "days in a row · through {date}", {
                     date: date(s.end * day),
                   }),
                 },
@@ -419,15 +419,15 @@ export default function ChatRewind() {
                 )}
               </div>
               <p className="muted">
-                The first message after eight quiet hours starts a new
-                conversation. Ties go to the higher message count, then first
-                appearance.
+                The first message after eight hours of silence starts a new
+                conversation. In a tie, whoever sent more messages wins. If the
+                message counts are equal, whoever wrote first wins.
               </p>
             </section>
             <div className="stack">
               <section className="panel">
-                <h2>A week in messages</h2>
-                <section className="cr-week" tabIndex={0} aria-label="A week in messages">
+                <h2>Messages by day of the week</h2>
+                <section className="cr-week" tabIndex={0} aria-label="Messages by day of the week">
                   {s.week.map((v, i) => (
                     <div key={i}>
                       <small>{fmt(v)}</small>
@@ -442,7 +442,7 @@ export default function ChatRewind() {
                 </section>
               </section>
               <section className="panel">
-                <h2>On repeat</h2>
+                <h2>Top emojis and words</h2>
                 <div className="row cr-emojis">
                   {s.emojis.length ? (
                     s.emojis.map(([emoji, n]) => (
@@ -473,7 +473,7 @@ export default function ChatRewind() {
                             {w} · {fmt(n)}
                           </span>
                         ))
-                      : "No repeated terms found."}
+                      : "No repeated words found."}
                   </div>
                 )}
               </section>
@@ -481,13 +481,13 @@ export default function ChatRewind() {
           </div>
           <section className="cr-save row">
             <div>
-              <h2>Take home a recap</h2>
+              <h2>Save your chat recap</h2>
               <p>
-                The PNG includes counts and peak hour only. Names, messages and
-                dates stay out.
+                The PNG shows only the totals and peak hour. It leaves out names,
+                messages and dates.
               </p>
             </div>
-            <canvas className="cr-preview" width={1080} height={1350} ref={preview} role="img" aria-label="Take home a recap" />
+            <canvas className="cr-preview" width={1080} height={1350} ref={preview} role="img" aria-label="Save your chat recap" />
             <div className="row">
               {palette.map((c, i) => (
                 <button

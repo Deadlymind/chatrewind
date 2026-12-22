@@ -5,7 +5,7 @@ const limit = 20 * 1024 * 1024;
 export async function readFile(file: File) {
   if (!/\.(txt|zip)$/i.test(file.name)) throw Error("Choose a WhatsApp text export.");
   if (file.size > limit)
-    throw Error("Use a chat export under 20 MB. Choose “Without media” during export.");
+    throw Error("Use a chat export no larger than 20 MB. Choose “Without media” during export.");
   if (!file.size) throw Error("This file is empty.");
   let data: Uint8Array = new Uint8Array(await file.arrayBuffer());
   if (/\.zip$/i.test(file.name)) {

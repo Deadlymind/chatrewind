@@ -89,7 +89,7 @@ export function paint(
   label(fmt(s.days.size), 72, 740, 96, "#fff", 446);
   label(plural(s.days.size, "active day", "active days"), 72, 800, 36, "#c8c4d8", 446);
   label(fmt(s.streak), 570, 740, 96, "#fff", 438);
-  label(plural(s.streak, "day in a row", "days in a row"), 570, 800, 36, "#c8c4d8", 438);
+  label(plural(s.streak, "day streak", "days in a row"), 570, 800, 36, "#c8c4d8", 438);
   const peak = Math.max(...s.hours);
   s.hours.forEach((v, i) => {
     ctx.fillStyle = i === s.peak ? color : "#625777";
