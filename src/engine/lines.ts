@@ -2,11 +2,13 @@
 // copied out of WhatsApp Web or Telegram, and anything else with a date at the start of a line.
 import { DAY } from "./clock";
 import { sort } from "./kinds";
-import { bare, clockOf, digits, momentOf, orderOf, readStamp, type Stamp } from "./stamp";
+import { bare, clockOf, digits, momentOf, months, orderOf, readStamp, type Stamp } from "./stamp";
 import type { DayOrder, Entry, Kind, Order, Reading, Source } from "./types";
 
 type Piece = { stamp: Stamp; name: string; raw: string };
 type Found = Omit<Reading, "title">;
+/** Finds out what a message is, or that it is none. */
+type Sorter = (raw: string) => { kind: Kind; text: string } | undefined;
 
 /** The end of a line with the phone's signs still in it, counted from the back. */
 function rawTail(line: string, length: number): string {
@@ -25,7 +27,7 @@ function split(rest: string): { name: string; raw: string } | undefined {
   return name ? { name, raw: rest.slice(colon + 1).replace(/^\s+/, "") } : undefined;
 }
 
-function finish(pieces: Piece[], notices: number, source: Source, order: Order, notes = true): Found {
+function finish(pieces: Piece[], notices: number, source: Source, order: Order, sorter: Sorter = sort): Found {
   const guess = orderOf(pieces.map((piece) => piece.stamp));
   const used: DayOrder = order === "auto" ? guess.order : order;
   const entries: Entry[] = [];
@@ -37,7 +39,7 @@ function finish(pieces: Piece[], notices: number, source: Source, order: Order, 
       skipped += 1;
       continue;
     }
-    const sorted: { kind: Kind; text: string } | undefined = notes ? sort(raw) : { kind: "text", text: bare(raw).trim() };
+    const sorted = sorter(raw);
     if (!sorted) unsigned += 1;
     else entries.push({ at, name, ...sorted });
   }
@@ -66,7 +68,7 @@ export function readDatedLines(source: string, order: Order, progress?: (done: n
       if (progress && rows.length % 10_000 === 0) progress(index / source.length);
       shapes.set(stamp.shape, (shapes.get(stamp.shape) ?? 0) + 1);
       rows.push({ stamp, line, more: "" });
-    } else if (rows.length && line.trim()) rows[rows.length - 1].more += `\n${line}`;
+    } else if (rows.length && line.trim() && !koreanDay.test(line)) rows[rows.length - 1].more += `\n${line}`;
   }
   // Lines of one export all begin alike. A rare other shape is a date that somebody typed;
   // a common one comes from a second phone, joined into the same file.
@@ -85,6 +87,7 @@ export function readDatedLines(source: string, order: Order, progress?: (done: n
     if (last) pieces.push(last);
     else notices += 1;
   }
+  if (/^.{0,120}(?:카카오톡|KakaoTalk)/i.test(source)) return finish(pieces, notices, "kakao", order, (raw) => kindOfWords(bare(raw).trim()));
   return withoutNotices(finish(pieces, notices, [...headers].some((shape) => /[[-]/.test(shape)) ? "whatsapp" : "text", order));
 }
 
@@ -104,52 +107,82 @@ export function readHeadedLines(source: string, order: Order): Found | undefined
   return pieces.length > 1 ? finish(pieces, 0, "telegram", order) : undefined;
 }
 
+/** LINE and KakaoTalk leave a word where something was sent. */
 const attachmentWords: [RegExp, Kind][] = [
   [/^(?:\[(?:photo|写真|照片|圖片|รูป)\]|사진(?: \d+장)?)$/i, "photo"],
   [/^(?:\[(?:video|動画|影片|วิดีโอ)\]|동영상)$/i, "video"],
   [/^(?:\[(?:sticker|スタンプ|貼圖|สติกเกอร์)\]|이모티콘)$/i, "sticker"],
   [/^(?:\[(?:voice message|ボイスメッセージ|語音訊息)\]|음성메시지)$/i, "voice"],
-  [/^\[(?:file|ファイル|檔案)\]/i, "file"],
+  [/^(?:\[(?:file|ファイル|檔案)\]|파일: )/i, "file"],
+  [/^(?:☎|보이스톡|페이스톡|그룹콜)/, "call"],
+  [/^삭제된 메시지입니다\.?$/, "deleted"],
 ];
 const kindOfWords = (text: string): { kind: Kind; text: string } => {
   const kind = attachmentWords.find(([pattern]) => pattern.test(text))?.[1];
   return kind ? { kind, text: "" } : { kind: "text", text };
 };
 
-/** LINE: a line with the day, then "14:05<tab>Ada<tab>hello". Long messages stand in quotes. */
-const lineDay = /^(\d{4})[./](\d{1,2})[./](\d{1,2})(?:\s?\(.{1,9}\)|\s.{1,12})?$/;
+/**
+ * LINE: a line with the day, then "14:05<tab>Ada<tab>hello". Long messages stand in quotes. The day is
+ * 2025/03/12(Wed), 2025.03.12 Wednesday or 2025/03/12（三）, and on English phones Wed, 03/12/2025.
+ */
+const lineDay = /^(?:\p{L}[\p{L}\p{M}.]{0,15},?\s+)?(\d{1,4})\s?[./年-]\s?(\d{1,2})\s?[./月-]\s?(\d{1,4})日?(?:\s?[(（][^()（）]{1,12}[)）]|\s\D{1,14})?$/u;
+const lineClock = /^[^\t\n\d]{0,6}\d{1,2}:\d\d[^\t\n\d]{0,6}\t[^\t\n]+\t/m;
 /** KakaoTalk on a computer: "---- 2025년 3월 12일 수요일 ----", then "[Ada] [오후 2:05] hello". */
 const kakaoDay = /^-{4,}\s*(\d{4})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})\D.*-{4,}$/;
+/** The same in English: "---- Wednesday, March 12, 2025 ----". */
+const kakaoEnglish = /^-{4,}\s*[a-z]+,\s([a-z]{3})[a-z]*\s(\d{1,2}),\s(\d{4})\s*-{4,}$/i;
 const kakaoLine = /^\[([^\]]{1,80})\] \[([^\]]{3,20})\] (.*)$/;
+/** On a phone KakaoTalk writes the whole date on every line, and once more above each day. */
+const koreanDay = /^\s*\d{4}년 \d{1,2}월 \d{1,2}일 .요일\s*$/;
 
-export function readDailyLines(source: string): Found | undefined {
-  const isKakao = /^-{4,}\s*\d{4}\D.*-{4,}$/m.test(source);
-  if (!isKakao && !/^\d{1,2}:\d\d\t[^\t\n]+\t/m.test(source)) return undefined;
-  const entries: Entry[] = [];
-  let today: number | undefined;
+type Day = Pick<Stamp, "a" | "b" | "c" | "yearFirst">;
+function dayIn(line: string, isKakao: boolean): Day | undefined {
+  const english = isKakao ? kakaoEnglish.exec(line) : null;
+  if (english) return { a: Number(english[3]), b: months.indexOf(english[1].toLowerCase()) + 1, c: Number(english[2]), yearFirst: true };
+  const found = (isKakao ? kakaoDay : lineDay).exec(line);
+  return found ? { a: Number(found[1]), b: Number(found[2]), c: Number(found[3]), yearFirst: found[1].length > 2 } : undefined;
+}
+
+export function readDailyLines(source: string, order: Order): Found | undefined {
+  const isKakao = /^-{4,}\s*(?:\d{4}\D|[a-z]+,\s[a-z]+\s\d).*-{4,}$/im.test(source);
+  if (!isKakao && !lineClock.test(source)) return undefined;
+  const pieces: Piece[] = [];
+  let today: Day | undefined;
   let notices = 0;
-  let last: Entry | undefined;
+  let last: Piece | undefined;
   for (const [raw] of source.matchAll(/[^\n]+/g)) {
     const line = digits(bare(raw).slice(0, 40)) + bare(raw).slice(40);
-    const day = (isKakao ? kakaoDay : lineDay).exec(line.trim());
+    const day = dayIn(line.trim(), isKakao);
     if (day) {
-      today = Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+      today = day;
       last = undefined;
       continue;
     }
-    if (today === undefined) continue;
-    const [clock, name, text] = isKakao ? (([, person, time, words]) => [time, person, words])(kakaoLine.exec(line) ?? ["", "", "", ""]) : line.split("\t");
+    if (!today) continue;
+    const [clock, name, ...words] = isKakao ? (([, person, time, said]) => [time, person, said])(kakaoLine.exec(line) ?? ["", "", "", ""]) : line.split("\t");
     const time = clock ? clockOf(clock) : -1;
-    if (time >= 0 && name && text !== undefined) {
-      last = { at: today + time * 1000, name: name.trim(), ...kindOfWords(text.trim()) };
-      entries.push(last);
+    if (time >= 0 && name && words.length) {
+      last = { stamp: { ...today, named: false, time, shape: "day", rest: "" }, name: name.trim(), raw: words.join("\t").trim() };
+      pieces.push(last);
     } else if (time >= 0) {
       notices += 1;
       last = undefined;
-    } else if (last && raw.trim()) last.text += `\n${raw}`;
+    } else if (last && raw.trim()) last.raw += `\n${raw}`;
   }
-  for (const entry of entries) if (/^"[^"]*\n[\s\S]*"$/.test(entry.text)) entry.text = entry.text.slice(1, -1);
-  return entries.length ? { source: isKakao ? "kakao" : "line", entries, notices, skipped: 0, sure: true } : undefined;
+  const unquoted = (text: string) => (/^"[^"]*\n[\s\S]*"$/.test(text) ? text.slice(1, -1) : text);
+  return pieces.length ? finish(pieces, notices, isKakao ? "kakao" : "line", order, (raw) => kindOfWords(unquoted(raw))) : undefined;
+}
+
+/** LINE and KakaoTalk say in the first line whose chat it is. */
+const titles = [/^\[LINE\] Chat history (?:with|in) (.+)$/i, /^\[LINE\] (.+)とのトーク履歴$/, /^\[LINE\] ?[與与和](.+)的聊天[記记][錄录]$/, /^(.+?) ?님과 카카오톡 대화$/, /^KakaoTalk Chats with (.+)$/i];
+export function titleIn(text: string): string {
+  const line = bare(text.slice(0, 300).split("\n")[0]).trim();
+  for (const pattern of titles) {
+    const found = pattern.exec(line);
+    if (found) return found[1].trim();
+  }
+  return "";
 }
 
 /** Signal through the export tool sigtop: blocks of "From:", "Sent:" and the words below an empty line. */

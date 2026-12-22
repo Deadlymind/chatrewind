@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { monthsBetween } from "@/engine/clock";
 import type { Reader } from "@/engine/client";
 import { cutAt, type Part } from "@/engine/findings";
@@ -22,7 +22,7 @@ function countDays(figures: Figures, first: number, last: number): Pick<Part, "f
 }
 
 /** The days of the tape bent into a circle, with a cut that can be moved. */
-export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut: number; onCut: (day: number) => void; onEnd?: () => void }) {
+function DayRing({ figures, cut, onCut }: { figures: Figures; cut: number; onCut: (day: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const days = figures.perDay.length;
   const rays = useMemo(() => {
@@ -43,7 +43,7 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
     return list.filter((_, index) => index % each === 0).map((one, index, all) => ({ ...one, at: ((Math.max(figures.first, one.day) + (all[index + 1]?.day ?? figures.last)) / 2 - figures.first) / days }));
   }, [figures.first, figures.last, days]);
 
-  const from = (event: PointerEvent<HTMLDivElement>) => {
+  const cutAtHand = (event: MouseEvent) => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
     const turn = Math.atan2(event.clientX - rect.left - rect.width / 2, -(event.clientY - rect.top - rect.height / 2));
@@ -55,7 +55,6 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
     if (!step) return;
     event.preventDefault();
     onCut(Math.min(figures.last, Math.max(figures.first + 1, cut + step * (event.shiftKey ? 7 : 1))));
-    onEnd?.();
   };
   const [kx, ky] = point(part, outer + 30);
   return (
@@ -71,28 +70,31 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
       aria-valuetext={say.date(cut, true)}
       onKeyDown={press}
       onPointerDown={(event) => {
+        // A finger takes hold of the cut itself. Anywhere else it scrolls the page, or taps.
+        if (event.button || (event.pointerType === "touch" && !(event.target instanceof Element && event.target.closest(".ring-hold")))) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-        from(event);
+        cutAtHand(event);
       }}
-      onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && from(event)}
-      onPointerUp={onEnd}
+      onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && cutAtHand(event)}
+      onClick={cutAtHand}
     >
       <svg viewBox="-340 -340 680 680" aria-hidden="true">
-      <path className="ring-first" d={rays.filter((ray) => ray.at < part).map((ray) => ray.d).join("")} />
-      <path className="ring-second" d={rays.filter((ray) => ray.at >= part).map((ray) => ray.d).join("")} />
-      {months.map(({ day, at }) => {
-        const [x, y] = point(at, outer + 38);
-        return (
-          <text key={day} x={x} y={y + 6} textAnchor="middle" className="ring-month">
-            {say.month(day, "short")}
-          </text>
-        );
-      })}
-      <path className="ring-start" d={`M0 ${-inner + 12}V${-outer - 20}`} />
-      <path className="ring-cut" d={`M${point(part, inner - 12).join(" ")}L${kx} ${ky}`} />
-      <circle className="ring-knob" cx={kx} cy={ky} r="17" />
-      <path className="ring-grip" d={`M${kx - 5} ${ky - 5}v10M${kx + 5} ${ky - 5}v10`} transform={`rotate(${part * 360} ${kx} ${ky})`} />
+        <path className="ring-first" d={rays.filter((ray) => ray.at < part).map((ray) => ray.d).join("")} />
+        <path className="ring-second" d={rays.filter((ray) => ray.at >= part).map((ray) => ray.d).join("")} />
+        {months.map(({ day, at }) => {
+          const [x, y] = point(at, outer + 40);
+          return (
+            <text key={day} x={x} y={y} textAnchor="middle" className="ring-month">
+              {say.month(day, "short")}
+            </text>
+          );
+        })}
+        <path className="ring-start" d={`M0 ${-inner + 12}V${-outer - 20}`} />
+        <path className="ring-cut" d={`M${point(part, inner - 12).join(" ")}L${kx} ${ky}`} />
+        <circle className="ring-knob" cx={kx} cy={ky} r="17" />
+        <path className="ring-grip" d={`M${kx - 5} ${ky - 5}v10M${kx + 5} ${ky - 5}v10`} transform={`rotate(${part * 360} ${kx} ${ky})`} />
       </svg>
+      <span className="ring-hold" style={{ left: `${50 + kx / 6.8}%`, top: `${50 + ky / 6.8}%` }} />
     </div>
   );
 }
@@ -174,7 +176,7 @@ export function YearRing({ figures, reader }: { figures: Figures; reader: () => 
         <DayRing figures={figures} cut={cut} onCut={setCut} />
         <p className="ring-change">
           <strong data-user-content="">{say.change(one.perDay ? two.perDay / one.perDay - 1 : 0)}</strong>
-          <span>messages a day after the cut</span>
+          <span>messages per day after the cut</span>
         </p>
       </div>
       <Side part={two} full={full?.[1]} side="second" />

@@ -1,6 +1,6 @@
 // From files to a chat: finds out what kind of export it is and calls the right reader.
 import { readMeta } from "./meta";
-import { readBlocks, readDailyLines, readDatedLines, readHeadedLines } from "./lines";
+import { readBlocks, readDailyLines, readDatedLines, readHeadedLines, titleIn } from "./lines";
 import { bare } from "./stamp";
 import { columnsOf, readTable, rowsOf, rowsOfRecords, separatorOf } from "./table";
 import { type Choice, readTelegram, telegramChoices } from "./telegram";
@@ -61,8 +61,9 @@ function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    // One record on every line.
+    // One record on every line. The chat of an iPhone begins with a bracket too: its first line tells.
     try {
+      JSON.parse(text.trimStart().split("\n", 1)[0]);
       const records = text.split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line) as unknown);
       return records.length > 1 ? records : undefined;
     } catch {
@@ -105,10 +106,10 @@ export function readText(name: string, given: string, { order, columns, pick }: 
   }
   const separator = /\.[ct]sv$/i.test(name) || columns ? separatorOf(text) : undefined;
   if (separator) return { ...readRows(rowsOf(text, separator), order, columns), title };
-  const found = readDailyLines(text) ?? readBlocks(text) ?? readHeadedLines(text, order);
-  if (found) return { ...found, title };
+  const found = readDailyLines(text, order) ?? readBlocks(text) ?? readHeadedLines(text, order);
+  if (found) return { ...found, title: titleIn(text) || title };
   const dated = readDatedLines(text, order, progress);
-  if (dated.entries.length) return { ...dated, title };
+  if (dated.entries.length) return { ...dated, title: titleIn(text) || title };
   const other = separatorOf(text);
   const table = other ? readTable(rowsOf(text, other), order) : undefined;
   if (table?.entries.length) return { ...table, title };
@@ -158,5 +159,7 @@ export async function openFiles(files: readonly File[], options: OpenOptions, pr
       readings.push(found);
     }
   }
-  return { chat: assemble(readings) };
+  const chat = assemble(readings);
+  if (!chat.messages.length) throw new ReadError(chat.skipped ? label("The dates in this file do not exist in the calendar. Try the other date order.") : label("Nobody has written anything in this chat. Open another one."));
+  return { chat };
 }

@@ -1,6 +1,6 @@
 "use client";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { describe } from "@/deck/describe";
 import { Stage } from "@/deck/Stage";
@@ -38,6 +38,19 @@ type Work = Arrangement & { nicknames: Record<number, string> };
 type Kept = Loaded & { period: Period; compare: Compare; nicknames: Record<number, string> };
 type Tab = "order" | "figures" | "messages";
 const covered: Seen = { names: false, words: false, dates: true };
+
+/** Something that has to be said about a file, with what can be done about it. */
+function Note({ text, bad = false, close, children }: { text: string; bad?: boolean; close: () => void; children: ReactNode }) {
+  return (
+    <div className={bad ? "note bad" : "note"} role={bad ? "alert" : "status"}>
+      <p>{text}</p>
+      {children}
+      <button type="button" className="note-close" aria-label={t("Close")} onClick={close}>
+        <X size={20} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 export function Studio({ english }: { english: Sample }) {
   const tape = useTape(english);
@@ -150,22 +163,24 @@ export function Studio({ english }: { english: Sample }) {
     work.reset({ ...readArrangement(stored), nicknames: {} });
   });
 
-  const bring = async (loaded: Loaded, before?: Pick<Kept, "period" | "compare" | "nicknames">) => {
+  const bring = async (loaded: Loaded, before?: Pick<Kept, "period" | "compare" | "nicknames">): Promise<boolean> => {
     claimed.current = true;
     const opened = await tape.open(loaded, before);
-    if (!opened) return;
+    if (!opened) return false;
     work.reset({ ...work.value, nicknames: before?.nicknames ?? {} });
     see((now) => ({ ...covered, dates: now.dates }));
     setHits(undefined);
     setTab("order");
+    return true;
   };
-  const take = (files: File[]) => {
-    // Another chat has to be kept by another decision.
-    if (keep) setKeep(false);
+  /** Another chat has to be kept by another decision. A file that cannot be read changes nothing. */
+  const take = async (loaded: Loaded) => {
+    if (!(await bring(loaded))) return;
+    setKeep(false);
     void drafts.forget();
-    void bring({ files, way: { order: "auto" } });
   };
-  const intake = useIntake({ accept: accepted, multiple: true, dropText: t("Drop the chat to rewind it"), onFiles: take });
+  const takeFrom = (files: File[]) => void take({ files, way: { order: "auto" } });
+  const intake = useIntake({ accept: accepted, multiple: true, dropText: t("Drop the chat to rewind it"), onFiles: takeFrom });
   const again = (way: Partial<Loaded["way"]>) => chat && void bring({ files: chat.files, way: { ...chat.way, ...way } }, { period, compare, nicknames });
   const eject = () => {
     setKeep(false);
@@ -184,7 +199,7 @@ export function Studio({ english }: { english: Sample }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once, on arrival
   useEffect(() => {
     const files = takeFiles();
-    if (files) take(files);
+    if (files) takeFrom(files);
     const address = new URL(location.href);
     const [poster, at, cut] = ["poster", "day", "cut"].map((name) => address.searchParams.get(name));
     if (!poster && !at) return;
@@ -197,7 +212,11 @@ export function Studio({ english }: { english: Sample }) {
       if (cutDay > figures.first && cutDay <= figures.last) cutHere(cutDay);
       else go("versus");
     } else if (place !== undefined && Number.isFinite(place)) winder.jump(place);
-    else if (poster === "words") see({ ...covered, words: true });
+    else if (poster === "words") {
+      // The word of the month is on the tape as soon as the words may be seen.
+      goal.current = "words";
+      see({ ...covered, words: true });
+    }
   }, []);
 
   /* What goes out. */
@@ -281,6 +300,18 @@ export function Studio({ english }: { english: Sample }) {
       : current.track === "silence"
         ? figures.silences[0].from - 600_000
         : tracks[current.track].at(figures) * DAY;
+  /** What has to be said about the dates of a file, until it is put away. */
+  const [heard, setHeard] = useState<typeof contents>();
+  const doubt =
+    !chat || heard === contents
+      ? undefined
+      : contents.skipped
+        ? plural(contents.skipped, "{number} line has a date that does not exist and was left out. Perhaps day and month are the other way round.", "{number} lines have a date that does not exist and were left out. Perhaps day and month are the other way round.", { number: say.number(contents.skipped) })
+        : contents.sure
+          ? undefined
+          : contents.order === "mdy"
+            ? t("It is not certain whether day or month comes first in this file. It was read with the month first.")
+            : t("It is not certain whether day or month comes first in this file. It was read with the day first.");
   const wrongOrder: Order = contents.order === "mdy" ? "dmy" : "mdy";
   return (
     <div className="studio" data-tab={tab} data-busy={busy ? "" : undefined} style={{ "--shape": 1080 / formats[format] } as CSSProperties}>
@@ -307,8 +338,7 @@ export function Studio({ english }: { english: Sample }) {
       />
       <div className="studio-notes">
         {problem ? (
-          <div className="note bad" role="alert">
-            <p>{t(problem.text)}</p>
+          <Note bad text={t(problem.text)} close={tape.dismiss}>
             {problem.columns ? (
               <button type="button" className="key slim" onClick={() => setAsking("columns")}>
                 Choose the columns
@@ -318,25 +348,14 @@ export function Studio({ english }: { english: Sample }) {
                 How to get a chat out of its app
               </a>
             )}
-            <button type="button" className="note-close" aria-label={t("Close")} onClick={tape.dismiss}>
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
+          </Note>
         ) : null}
-        {chat && contents.skipped ? (
-          <div className="note" role="status">
-            <p>{plural(contents.skipped, "{number} line has a date that does not exist and was left out. Perhaps day and month are the other way round.", "{number} lines have a date that does not exist and were left out. Perhaps day and month are the other way round.", { number: say.number(contents.skipped) })}</p>
+        {doubt ? (
+          <Note text={doubt} close={() => setHeard(contents)}>
             <button type="button" className="key slim" onClick={() => again({ order: wrongOrder })}>
               {wrongOrder === "mdy" ? t("Read with the month first") : t("Read with the day first")}
             </button>
-          </div>
-        ) : chat && !contents.sure ? (
-          <div className="note" role="status">
-            <p>{contents.order === "mdy" ? t("It is not certain whether day or month comes first in this file. It was read with the month first.") : t("It is not certain whether day or month comes first in this file. It was read with the day first.")}</p>
-            <button type="button" className="key slim" onClick={() => again({ order: wrongOrder })}>
-              {wrongOrder === "mdy" ? t("Read with the month first") : t("Read with the day first")}
-            </button>
-          </div>
+          </Note>
         ) : null}
       </div>
       <div className="deck-stage">
@@ -417,7 +436,7 @@ export function Studio({ english }: { english: Sample }) {
           close={tape.leave}
           choose={(pick) => {
             tape.leave();
-            void bring({ files: choices.files, way: { ...choices.way, pick } });
+            void take({ files: choices.files, way: { ...choices.way, pick } });
           }}
         />
       ) : null}
@@ -428,8 +447,8 @@ export function Studio({ english }: { english: Sample }) {
           close={() => setAsking(undefined)}
           use={(columns) => {
             setAsking(undefined);
-            const loaded = problem?.loaded ?? chat;
-            if (loaded) void bring({ files: loaded.files, way: { ...loaded.way, columns } });
+            if (problem?.columns) void take({ files: problem.loaded.files, way: { ...problem.loaded.way, columns } });
+            else if (chat) void bring({ files: chat.files, way: { ...chat.way, columns } });
           }}
         />
       ) : null}

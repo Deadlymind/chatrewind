@@ -34,7 +34,7 @@ export function readMeta(data: unknown): Reading | undefined {
     if (!isObject(message) || typeof message.timestamp_ms !== "number") continue;
     const content = mend(message.content);
     // Instagram writes a message for every heart.
-    if (/^Reacted \S+ to your message\s*$/.test(content) || message.is_geoblocked_for_viewer === true) {
+    if (/^(?:Reacted \S+ to your message|Liked a message)\s*$/.test(content) || message.is_geoblocked_for_viewer === true) {
       notices += 1;
       continue;
     }

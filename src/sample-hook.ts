@@ -15,6 +15,8 @@ async function writeSample(): Promise<{ reader: Reader; contents: Contents }> {
   return { reader, contents };
 }
 
+const endOf = (ready?: ReturnType<typeof writeSample>) => void ready?.then(({ reader }) => reader.end()).catch(() => undefined);
+
 /** `desk` hands out a worker that holds the sample, started when somebody needs it. */
 export function useSample(english: Sample): { sample: Sample; language: string; desk: () => Promise<Reader> } {
   const language = useLocale();
@@ -23,7 +25,7 @@ export function useSample(english: Sample): { sample: Sample; language: string; 
 
   const open = useCallback(() => {
     if (held.current?.language !== language) {
-      void held.current?.ready.then(({ reader }) => reader.end());
+      endOf(held.current?.ready);
       held.current = { language, ready: writeSample() };
     }
     return held.current.ready;
@@ -48,6 +50,6 @@ export function useSample(english: Sample): { sample: Sample; language: string; 
       active = false;
     };
   }, [language, open]);
-  useEffect(() => () => void held.current?.ready.then(({ reader }) => reader.end()), []);
+  useEffect(() => () => endOf(held.current?.ready), []);
   return { sample: local?.language === language ? local.sample : english, language, desk };
 }

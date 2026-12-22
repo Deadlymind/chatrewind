@@ -55,8 +55,8 @@ export type Findings = Days & {
   /** The longest runs of days with at least one message. */
   streaks: { first: number; days: number }[];
   conversations: number;
-  /** Messages between midnight and five: how many, and the minute after midnight of each. */
-  nights: { total: number; minutes: number[] };
+  /** Messages between midnight and five: how many, and the minute after midnight of each. Of very many only every second, third and so on is kept. */
+  nights: { total: number; minutes: number[]; each: number };
   emoji: { total: number; top: [string, number][] };
   media: Record<MediaKind, number>;
   mediaTotal: number;
@@ -295,6 +295,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
   // One dot stands for one message, or for two or more when there are too many to draw.
   const each = Math.max(1, Math.ceil(perDay[fullest] / 1200));
   const order = Array.from({ length: Math.ceil(perDay[fullest] / each) }, (_, index) => messages[start + index * each].who);
+  const eachNight = Math.max(1, Math.ceil(nightMinutes.length / 600));
 
   const streaks: Findings["streaks"] = [];
   for (let index = 0, run = 0; index <= perDay.length; index += 1) {
@@ -345,7 +346,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     silences,
     streaks,
     conversations,
-    nights: { total: nightMinutes.length, minutes: nightMinutes.length > 600 ? Array.from({ length: 600 }, (_, index) => nightMinutes[Math.floor((index * nightMinutes.length) / 600)]) : nightMinutes },
+    nights: { total: nightMinutes.length, minutes: nightMinutes.filter((_, index) => index % eachNight === 0), each: eachNight },
     emoji: { total: emojiTotal, top: topEmoji },
     media,
     mediaTotal,

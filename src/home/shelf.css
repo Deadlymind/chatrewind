@@ -16,6 +16,12 @@
 }
 
 /* Cassettes lying on top of each other: a spine, and the inlay card inside. */
+.spines {
+  --night: var(--navy);
+}
+:root.dark .spines {
+  --night: var(--tape);
+}
 .spine {
   border: 2px solid var(--navy);
   background: #ffffff;

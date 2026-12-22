@@ -3,6 +3,7 @@ import { Copy, Download, Ellipsis, Eye, EyeOff, Images, Maximize, Table2 } from 
 import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { paint, type SchemeName, schemeNames } from "@/posters/palette";
+import * as say from "@/posters/say";
 import type { Format } from "@/posters/scenes";
 import { Menu } from "./Menu";
 
@@ -27,7 +28,7 @@ export function LookKeys({ format, setFormat, colour, setColour }: { format: For
       </fieldset>
       <fieldset className="colours" aria-label={t("Colour of this poster")} disabled={!colour}>
         {schemeNames.map((name) => (
-          <button key={name} type="button" aria-pressed={colour === name} aria-label={colourName(name)} title={colourName(name)} style={{ background: paint[name] }} onClick={() => setColour(name)} />
+          <button key={name} type="button" aria-pressed={colour === name} aria-label={colourName(name)} title={colour ? colourName(name) : t("Wind to a poster to change its colour")} style={{ background: paint[name] }} onClick={() => setColour(name)} />
         ))}
       </fieldset>
     </div>
@@ -57,7 +58,7 @@ export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt
     <div className="save">
       <p className="save-check" role="status" data-open={open || undefined}>
         {open ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
-        {open ? t("{names} names and {words} words can be read", readable) : t("No name and no word can be read")}
+        {say.readable(readable)}
       </p>
       <div className="save-keys">
         <button type="button" className="key main save-one" onClick={store}>

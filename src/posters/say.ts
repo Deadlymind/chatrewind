@@ -75,7 +75,19 @@ export const hour = (value: number): string => `${String(value).padStart(2, "0")
 export const clock = (at: number): string => new Date(at).toISOString().slice(11, 16);
 
 /** A change with its sign, which stays in front of the number where writing runs from the right. */
-export const change = (part: number): string => `${rtl() ? "\u200e" : ""}${part < 0 ? "−" : "+"}${percent(Math.abs(part), 1)}`;
+export function change(part: number): string {
+  const size = percent(Math.abs(part), 1);
+  const none = size === percent(0, 1);
+  return `${rtl() ? "\u200e" : ""}${none ? "" : part < 0 ? "−" : "+"}${size}`;
+}
+
+/** What can be read on the posters of what should perhaps stay private. */
+export function readable({ names, words }: { names: number; words: number }): string {
+  const first = plural(names, "{number} name", "{number} names", { number: number(names) });
+  const second = plural(words, "{number} word", "{number} words", { number: number(words) });
+  if (!names && !words) return t("No name and no word can be read");
+  return t("Can be read: {what}", { what: names && words ? t("{first} and {second}", { first, second }) : names ? first : second });
+}
 
 /** A length of time in its largest fitting unit. */
 export function length(seconds: number): string {

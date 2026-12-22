@@ -89,31 +89,34 @@ export function ColumnsDialog({ columns, use, close }: { columns: Columns; use: 
   );
 }
 
+const mostChats = 200;
 /** A file with a whole account in it holds many chats. */
 export function ChatsDialog({ choices, choose, close }: { choices: readonly Choice[]; choose: (index: number) => void; close: () => void }) {
   const [query, setQuery] = useState("");
-  const list = choices.map((choice, index) => ({ ...choice, index })).filter(({ title, count }) => count > 0 && title.toLowerCase().includes(query.trim().toLowerCase()));
+  const list = choices
+    .map((choice, index) => ({ ...choice, index }))
+    .filter(({ title, count }) => count > 0 && title.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => b.count - a.count);
+  const shown = list.slice(0, mostChats);
   return (
     <Card title={t("Which chat?")} close={close}>
       <p>This file holds a whole account. One chat at a time goes on the tape.</p>
       {choices.length > 8 ? <input type="search" className="card-search" aria-label={t("Search for a chat")} placeholder={t("Search for a chat")} value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       <ul className="chats" data-user-content="">
-        {list
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 200)
-          .map(({ title, count, index }) => (
-            <li key={index}>
-              <button type="button" onClick={() => choose(index)}>
-                <span>{title || t("Without a name")}</span>
-                <small>{plural(count, "{number} message", "{number} messages", { number: say.number(count) })}</small>
-              </button>
-            </li>
-          ))}
+        {shown.map(({ title, count, index }) => (
+          <li key={index}>
+            <button type="button" onClick={() => choose(index)}>
+              <span>{title || t("Without a name")}</span>
+              <small>{plural(count, "{number} message", "{number} messages", { number: say.number(count) })}</small>
+            </button>
+          </li>
+        ))}
       </ul>
       <div className="card-keys">
         <button type="button" className="key" onClick={close}>
           Cancel
         </button>
+        <p role="status">{!list.length ? (query ? t("No chat has this name.") : t("Nobody has written anything in these chats.")) : list.length > shown.length ? t("These are the {number} largest chats. Search for the others.", { number: shown.length }) : null}</p>
       </div>
     </Card>
   );

@@ -3,6 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { type CSSProperties, useMemo, useState } from "react";
 import { rtl, t } from "@/i18n";
 import { Poster } from "@/posters/Poster";
+import * as say from "@/posters/say";
 import { draw, type Figures, type Look, readable } from "@/posters/scenes";
 import { tracks } from "@/posters/tracks";
 import { lostHour } from "@/sample";
@@ -54,7 +55,7 @@ export function Masks({ figures, letters }: { figures: Figures; letters: string 
     <section className="masks">
       <div className="masks-words">
         <h2>Names and words stay under tape</h2>
-        <p>On your posters people are called Member 1 to Member 6 until you lift the tape. Messages never appear. The only words that can are the words of the month, and only if you uncover them.</p>
+        <p>On your posters people are called Member 1 to Member 6 until you lift the tape. Messages never appear. Only the words of the month can, and only after you uncover them.</p>
       </div>
       <div className="masks-keys">
         <button type="button" className="key" onClick={() => setNames(!names)}>
@@ -66,7 +67,7 @@ export function Masks({ figures, letters }: { figures: Figures; letters: string 
           {words ? t("Cover the words") : t("Uncover the words")}
         </button>
         <p className="masks-count" role="status">
-          {t("{names} names and {words} words can be read", seen)}
+          {say.readable(seen)}
         </p>
       </div>
       <figure className="printout" data-user-content="">

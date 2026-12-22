@@ -11,7 +11,7 @@ import { Switch } from "./Switch";
 
 export type Seen = { names: boolean; words: boolean; dates: boolean };
 const orders: [Order, () => string][] = [
-  ["auto", () => t("Find out by itself")],
+  ["auto", () => t("Automatic")],
   ["dmy", () => t("Day first")],
   ["mdy", () => t("Month first")],
 ];

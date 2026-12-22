@@ -36,6 +36,11 @@
 .strip-waves {
   fill: #ffffff;
 }
+/* A date in Arabic runs from the right although the tape runs from the left. */
+.strip-month,
+.playhead b {
+  unicode-bidi: plaintext;
+}
 .strip-month {
   fill: #cdd5f7;
   font: 650 14px/1 var(--body);

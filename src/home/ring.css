@@ -28,9 +28,18 @@
   position: relative;
 }
 .ring {
+  position: relative;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   border-radius: 50%;
+}
+.ring-hold {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  border-radius: 50%;
+  touch-action: none;
 }
 .ring:active {
   cursor: grabbing;
@@ -41,9 +50,13 @@
 .ring-second {
   fill: var(--sky);
 }
+.ring svg {
+  overflow: visible;
+}
 .ring-month {
   fill: #cdd5f7;
   font: 650 17px/1 var(--body);
+  dominant-baseline: central;
 }
 .ring-start {
   stroke: #ffffff;
@@ -162,5 +175,12 @@
   }
   .ring-change span {
     font-size: 14px;
+  }
+  /* The whole ring is drawn at half its size here. */
+  .ring-month {
+    font-size: 25px;
+  }
+  .ring-knob {
+    r: 24px;
   }
 }

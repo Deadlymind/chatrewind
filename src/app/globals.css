@@ -227,6 +227,14 @@ summary {
   height: auto;
   background: var(--navy);
 }
+/* A navy poster on the navy page needs an edge. */
+:root.dark .poster {
+  outline: 2px solid var(--line);
+  outline-offset: -2px;
+}
+:root.dark .masks .poster {
+  outline: 0;
+}
 /* The figures are measured digit by digit, so no pair may move closer together. */
 .poster .p-figure {
   font-family: var(--font-dela), "Arial Black", sans-serif;

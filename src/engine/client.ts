@@ -20,11 +20,7 @@ export class Reader {
       else asked.reject(new ReadError(data.failed.text || label("The chat could not be read. Try a smaller part of it."), data.failed.columns));
     };
     // A worker that cannot start or runs out of memory answers nobody.
-    worker.onerror = () => {
-      for (const { reject } of this.waiting.values()) reject(new ReadError(label("The chat could not be read. Try a smaller part of it.")));
-      this.waiting.clear();
-      this.end();
-    };
+    worker.onerror = () => this.end();
     this.worker = worker;
     return worker;
   }
@@ -42,8 +38,12 @@ export class Reader {
     });
   }
 
+  /** Stops at once, whatever is being done, and tells whoever still waits for an answer. */
   end(): void {
     this.worker?.terminate();
     this.worker = undefined;
+    const waiting = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const { reject } of waiting) reject(new ReadError(label("The chat could not be read. Try a smaller part of it.")));
   }
 }

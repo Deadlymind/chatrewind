@@ -1,6 +1,7 @@
 "use client";
 import { ArrowLeft, Search } from "lucide-react";
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { dayOf } from "@/engine/clock";
 import type { Days } from "@/engine/findings";
 import type { Found, Hit } from "@/engine/search";
@@ -108,10 +109,21 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
     };
   }, [open, searching, here, moment, ask, load, contents]);
 
-  const more = async () => {
+  const later = async () => {
     if (!lines) return;
     const next = await load(lines.at + lines.hits.length).catch(() => undefined);
-    if (next) setLines({ at: lines.at, hits: [...lines.hits, ...next.hits], end: next.end });
+    if (next) setLines((now) => (now === lines ? { at: lines.at, hits: [...lines.hits, ...next.hits], end: next.end } : now));
+  };
+  const earlier = async () => {
+    if (!lines) return;
+    const from = Math.max(0, lines.at - portion);
+    const hits = await ask("read", { from, count: lines.at - from }).catch(() => undefined);
+    const element = list.current;
+    if (!hits || !element) return;
+    // What is being read stays where it is, and the earlier messages stand above it.
+    const below = element.scrollHeight - element.scrollTop;
+    flushSync(() => setLines((now) => (now === lines ? { ...lines, at: from, hits: [...hits, ...lines.hits] } : now)));
+    element.scrollTop = element.scrollHeight - below;
   };
 
   const results = searching && here === undefined;
@@ -160,6 +172,11 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
       </div>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable with the keyboard */}
       <section className="messages-list" ref={list} tabIndex={0} aria-label={t("List of messages")} data-user-content="">
+        {!results && lines && lines.at > 0 ? (
+          <button type="button" className="key slim" onClick={earlier}>
+            {t("Earlier messages")}
+          </button>
+        ) : null}
         <ol>
           {shown.map((hit, index) => {
             const day = dayOf(hit.at);
@@ -195,8 +212,8 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
           })}
         </ol>
         {!results && lines && !lines.end ? (
-          <button type="button" className="key slim" onClick={more}>
-            {t("Read on")}
+          <button type="button" className="key slim" onClick={later}>
+            {t("Later messages")}
           </button>
         ) : null}
       </section>

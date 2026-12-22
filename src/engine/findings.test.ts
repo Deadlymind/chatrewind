@@ -25,6 +25,16 @@ describe("the figures", () => {
     expect([found.words.total, found.emoji.total]).toEqual([2, 3]);
   });
 
+  test("a trade mark is no emoji, unless it is written as one", () => {
+    expect(find(open("2025-1-1 10:00 - Ada: “Boots™” © 2025, ❤ ™️")).emoji).toEqual({ total: 2, top: [["™️", 1], ["❤", 1]] });
+  });
+
+  test("a very long night is thinned out evenly, and says so", () => {
+    const chat = open(Array.from({ length: 1500 }, (_, index) => `${1 + Math.floor(index / 240)}/1/25, 0${Math.floor((index % 240) / 60)}:${String(index % 60).padStart(2, "0")} - A: a`).join("\n"));
+    const { nights } = find(chat);
+    expect([nights.total, nights.each, nights.minutes.length]).toEqual([1500, 3, 500]);
+  });
+
   test("a day in a row crosses the end of the year", () => {
     expect(find(open("٣١/١٢/٢٠٢٤، ١١:٠٠ م - علي: سلام\n[2025-1-1, 12:00 a.m.] Sam: hello")).streaks[0].days).toBe(2);
   });

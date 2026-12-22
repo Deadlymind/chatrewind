@@ -1,5 +1,5 @@
 "use client";
-import { type PointerEvent, type KeyboardEvent as ReactKeys, useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent, type KeyboardEvent as ReactKeys, useEffect, useId, useMemo, useRef, useState } from "react";
 import { monthsBetween } from "@/engine/clock";
 import { t } from "@/i18n";
 import { inkOn } from "@/posters/palette";
@@ -51,6 +51,7 @@ type Props = {
 
 /** The window of the cassette: two reels, the tape between them, and the playhead in the middle. */
 export function TapeWindow({ winder, first, days, bars, splices, hits, describe, cut, onSpace }: Props) {
+  const own = useId();
   const root = useRef<HTMLDivElement>(null);
   const strip = useRef<SVGSVGElement>(null);
   const { day: scale, bar } = scaleOf(days, bars.size);
@@ -77,18 +78,25 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
       const size = Math.max(4, tall * Math.min(1, (count / loud) ** 0.62));
       return [x + w * 0.2, middle - size / 2, w * 0.6, size] as const;
     });
-    const covered = splices.map(({ place, colour, end }) => {
-      const from = place * scale - 14;
-      const to = end ? days * scale + leader : from + 28;
-      return { place, colour, shape: `M${(from + 7).toFixed(1)} 0H${(to + 7).toFixed(1)}L${(to - 7).toFixed(1)} ${height}H${(from - 7).toFixed(1)}z`, d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < to)) };
-    });
     // A name that would run into the next one is left out, together with its line.
     let free = 0;
     const names = marksOf(first, days, scale).flatMap(({ at, text }) => {
       const x = at * scale;
       if (x < free) return [];
       free = x + 22 + text.length * 8;
-      return [{ x, text }];
+      return [{ x, text, end: free }];
+    });
+    const covered = splices.map(({ place, colour, end }) => {
+      const from = place * scale - 14;
+      const to = end ? days * scale + leader : from + 28;
+      return {
+        place,
+        colour,
+        shape: `M${(from + 7).toFixed(1)} 0H${(to + 7).toFixed(1)}L${(to - 7).toFixed(1)} ${height}H${(from - 7).toFixed(1)}z`,
+        d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < to)),
+        // The month below it is read on it as well, in the same ink as the bars.
+        under: names.filter(({ x, end: until }) => until > from && x < to + 7),
+      };
     });
     return { waves: boxes(shapes), inks: covered, marks: names };
   }, [bars, days, bar, scale, splices, first]);
@@ -223,10 +231,24 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         <path className="strip-ticks" d={marks.map(({ x }) => `M${(x + 0.75).toFixed(1)} 6v${height - 12}`).join("")} />
         <path className="strip-waves" d={waves} />
         <path className="strip-leader" d={`M7 0H${-leader}V${height}H-7z${splices.some(({ end }) => end) ? "" : `M${width + 7} 0h${leader}v${height}H${width - 7}z`}`} />
-        {inks.map(({ place, colour, shape, d }) => (
+        {inks.map(({ place, colour, shape, d, under }, index) => (
           <g key={place}>
             <path d={shape} fill={colour} />
             <path d={d} fill={inkOn(colour)} />
+            {under.length ? (
+              <>
+                <clipPath id={`${own}${index}`}>
+                  <path d={shape} />
+                </clipPath>
+                <g clipPath={`url(#${own}${index})`}>
+                  {under.map(({ x, text }) => (
+                    <text key={x} x={x + 6} y="20" className="strip-month" style={{ fill: inkOn(colour) }}>
+                      {text}
+                    </text>
+                  ))}
+                </g>
+              </>
+            ) : null}
           </g>
         ))}
         {hits

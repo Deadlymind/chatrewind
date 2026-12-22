@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Shown } from "@/deck/Stage";
 import { t } from "@/i18n";
+import { paint } from "@/posters/palette";
 import { Poster } from "@/posters/Poster";
 
 /** Seconds that a poster stays. */
@@ -11,8 +12,8 @@ const stay = 6;
 /** All posters one after the other, with nothing else on the screen. */
 export function Story({ posters, start, close }: { posters: readonly Shown[]; start: number; close: (last: number) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  /** Where a finger or the mouse was put down. */
-  const down = useRef(0);
+  /** Where a finger or the mouse was put down on the poster. On a key it is nowhere. */
+  const down = useRef<number | undefined>(undefined);
   const bar = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState(start);
@@ -75,18 +76,24 @@ export function Story({ posters, start, close }: { posters: readonly Shown[]; st
       className="story"
       aria-label={t("Posters in full screen")}
       style={{ background: poster.scene.ground }}
-      data-light={["#E8412B", "#151937"].includes(poster.scene.ground) ? undefined : ""}
+      data-light={[paint.tomato, paint.navy].some((dark) => dark === poster.scene.ground) ? undefined : ""}
       onClose={() => close(at)}
       onPointerDown={(event) => {
-        down.current = event.clientX;
+        down.current = event.target instanceof Element && event.target.closest("button") ? undefined : event.clientX;
       }}
       onPointerUp={(event) => {
+        if (down.current === undefined) return;
         const way = event.clientX - down.current;
+        if (Math.abs(way) < 10) return;
+        // That was no tap. A click that follows is not meant either.
+        down.current = undefined;
         if (Math.abs(way) > 40) go(at + (way < 0 ? 1 : -1));
       }}
       onClick={(event) => {
         // A tap on the left third goes back, a tap anywhere else goes on.
-        if (event.target instanceof Element && !event.target.closest("button") && Math.abs(event.clientX - down.current) < 10) go(at + (event.clientX < window.innerWidth / 3 ? -1 : 1));
+        if (down.current === undefined || (event.target instanceof Element && event.target.closest("button"))) return;
+        down.current = undefined;
+        go(at + (event.clientX < window.innerWidth / 3 ? -1 : 1));
       }}
       onKeyDown={(event) => {
         const step = { ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1, Home: -posters.length, End: posters.length }[event.key];

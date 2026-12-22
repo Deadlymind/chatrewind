@@ -96,6 +96,26 @@ describe("nothing leaves the paper", () => {
     ["long names", write(30_000, 2_000_000, ["Maximiliane von Hohenzollern-Sigmaringen", "Bartholomew Featherstonehaugh", "Конституция Александровна", "Ng"])],
     ["eight digits and long words", swollen(club, Object.values(longWords).flatMap(({ words }) => words))],
   ];
+  test("a period in which nobody begins a conversation has no poster about it", () => {
+    // The party began in the old year. Of the new one there are three messages.
+    const found = readText("a.txt", ["31/12/24, 23:50 - Ada: soon", "31/12/24, 23:58 - Bob: now", "1/1/25, 00:01 - Ada: happy new year", "1/1/25, 00:02 - Bob: you too", "1/1/25, 00:09 - Cid: and me"].join("\n"), { order: "dmy" });
+    if ("choices" in found) throw new Error("one chat");
+    const chat = assemble([found]);
+    const figures: Figures = find(chat, { first: Date.UTC(2025, 0, 1) / 86_400_000, last: Date.UTC(2025, 0, 1) / 86_400_000 });
+    expect([figures.total, figures.conversations]).toEqual([3, 0]);
+    const there = trackIds.filter((id) => !tracks[id].missing?.(figures, open));
+    expect(there).not.toContain("starter");
+    for (const id of there) expect(draw(id, figures, open, tracks[id].colour).shapes.length).toBeGreaterThan(3);
+  });
+  test("one mark for each, or it says for how many", () => {
+    const loud = write(9000, 4_000_000, ["Ada", "Bob", "Cid"]);
+    const [nights, media, rays] = [loud.nights, tracks.media.means(loud), tracks.total.means(loud)];
+    expect(nights.minutes.length * nights.each).toBeGreaterThanOrEqual(nights.total);
+    expect(tracks.night.means(loud)).toContain(nights.each > 1 ? `one star for every ${nights.each},` : "one star for each");
+    expect(media).toMatch(/one shape for every \d+\./);
+    expect(rays).toMatch(/one ray for every 2 days/);
+    expect(tracks.media.means(club)).toContain("one shape for each");
+  });
   test("a figure is as large as its paper allows, and no larger", () => {
     const figureOf = (total: number) => textsOf(draw("total", { ...club, total }, look, "tomato")).find(({ face }) => face === "figure");
     for (const total of [7, 214, 3594, 98_765, 1_234_567, 23_456_789]) {

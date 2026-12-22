@@ -28,8 +28,8 @@ export const digits = (text: string): string =>
     return String(code - (code >= 0x9e6 ? 0x9e6 : code >= 0x966 ? 0x966 : code >= 0x6f0 ? 0x6f0 : 0x660));
   });
 
-const early = "上午|凌晨|早上|清晨|오전|午前|ÖÖ|SA|ص";
-const late = "下午|中午|晚上|오후|午後|ÖS|CH|م";
+const early = String.raw`上午|凌晨|早上|清晨|오전|午前|ÖÖ|SA|ص|ق\.?\s?ظ\.?|π\.?\s?μ\.?|पूर्वाह्न|পূর্বাহ্ণ|ก่อนเที่ยง`;
+const late = String.raw`下午|中午|晚上|오후|午後|ÖS|CH|م|ب\.?\s?ظ\.?|μ\.?\s?μ\.?|अपराह्न|অপরাহ্ণ|หลังเที่ยง`;
 const halfBefore = String.raw`(?:(${early}|${late}|AM|PM)\s?)?`;
 const halfAfter = String.raw`(?:\s?(a\.?\s?m\.?|p\.?\s?m\.?|${early}|${late})(?![\p{L}\p{N}]))?`;
 const clock = String.raw`${halfBefore}(\d{1,2})(?:[:.]|\s?h\s?)(\d\d)(?:[:.](\d\d))?${halfAfter}`;
@@ -37,7 +37,7 @@ const date = String.raw`(\d{1,4})\s?[./\-年년]\s?(\d{1,2})\s?[./\-月월]\s?(\
 const joint = String.raw`[,،]?\s*(?:(?:à|às|a las|alle|klo|kl\.?|um|om|at|в|о|saat|lúc)\s+)?`;
 const open = String.raw`^\s*([\[(]?)`;
 const close = String.raw`[\])]?(\s*[-–—]\s*|,\s+|\s*)(.*)$`;
-const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+export const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 const dateFirst = new RegExp(open + date + joint + clock + close, "iu");
 const timeFirst = new RegExp(open + clock + String.raw`[,،]?\s+` + date + close, "iu");

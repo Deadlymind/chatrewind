@@ -63,6 +63,8 @@ describe("WhatsApp", () => {
     ["Hindi", "१३/०३/२५, ९:०५ pm - सीता: हाँ", "2025-03-13T21:05", "सीता"],
     ["French", "13/03/2025 à 09:10 - Luc: salut", "2025-03-13T09:10", "Luc"],
     ["Spanish", "13/3/25, 9:05 p. m. - Luis: hola", "2025-03-13T21:05", "Luis"],
+    ["Greek", "13/3/25, 9:05 μ.μ. - Νίκος: γεια", "2025-03-13T21:05", "Νίκος"],
+    ["Persian", "۱۳/۳/۲۰۲۵، ۹:۰۵ ب.ظ. - سارا: سلام", "2025-03-13T21:05", "سارا"],
   ])("reads the way %s phones write a time", (_, line, at, name) => {
     expect(lines(open(line))[0].slice(0, 2)).toEqual([at, name]);
   });
@@ -141,6 +143,33 @@ describe("other apps", () => {
     ]);
   });
 
+  test("LINE: day lines and times as phones in other languages write them", () => {
+    const chinese = open("[LINE] 與Mia的聊天記錄\n儲存日期：2019/10/21 09:30\n\n2019/10/21（一）\n上午09:05\tMia\t早\n下午02:05\tMia\t☎ 通話時間 1:23", "[LINE] 與Mia的聊天記錄.txt");
+    expect([chinese.title, chinese.source]).toEqual(["Mia", "line"]);
+    expect(lines(chinese)).toEqual([
+      ["2019-10-21T09:05", "Mia", "text", "早"],
+      ["2019-10-21T14:05", "Mia", "call", ""],
+    ]);
+    const english = open("[LINE] Chat history in Trip\nSaved on: 08/20/2020 12:00\n\nThu, 08/13/2020\n02:05 PM\tMia\tone\ttwo\nFri, 08/14/2020\n12:10 AM\tYou\tthree\n12:11 AM\tYou unsent a message.");
+    expect([english.title, english.order, english.sure, english.notices]).toEqual(["Trip", "mdy", true, 1]);
+    expect(lines(english)).toEqual([
+      ["2020-08-13T14:05", "Mia", "text", "one\ttwo"],
+      ["2020-08-14T00:10", "You", "text", "three"],
+    ]);
+  });
+
+  test("KakaoTalk: the date on every line, as a phone writes it, and in English", () => {
+    const chat = open("산악회 님과 카카오톡 대화\n저장한 날짜 : 2025년 3월 14일 오후 2:05\n\n\n2025년 3월 12일 수요일\n2025년 3월 12일 오후 2:05, 민수 : 안녕\n2025년 3월 12일 오후 2:06, 민수 : 사진 2장\n2025년 3월 13일 목요일\n2025년 3월 13일 오전 9:05, 민수 : 좋은 아침");
+    expect([chat.title, chat.source, chat.people]).toEqual(["산악회", "kakao", ["민수"]]);
+    expect(lines(chat)).toEqual([
+      ["2025-03-12T14:05", "민수", "text", "안녕"],
+      ["2025-03-12T14:06", "민수", "photo", ""],
+      ["2025-03-13T09:05", "민수", "text", "좋은 아침"],
+    ]);
+    const english = open("KakaoTalk Chats with Hikers\nDate Saved : 2025-03-14 14:05:00\n\n--------------- Wednesday, March 12, 2025 ---------------\n[Ada] [2:05 PM] hello");
+    expect([english.title, lines(english)[0]]).toEqual(["Hikers", ["2025-03-12T14:05", "Ada", "text", "hello"]]);
+  });
+
   test("KakaoTalk: reads the day from its separator", () => {
     const chat = open("산악회 님과 카카오톡 대화\n저장한 날짜 : 2025-03-12 14:05:00\n\n--------------- 2025년 3월 12일 수요일 ---------------\n[민수] [오후 2:05] 안녕\n--------------- 2025년 3월 13일 목요일 ---------------\n[민수] [오전 9:05] 좋은 아침", "kakao.txt");
     expect(chat.source).toBe("kakao");
@@ -215,6 +244,13 @@ describe("files", () => {
     await expect(openFiles([file("a.txt")], auto)).rejects.toThrow(/empty/);
     await expect(openFiles([file("a.zip", "PK\u0003\u0004 broken")], auto)).rejects.toThrow(/damaged/);
     await expect(openFiles([file("a.zip", await makeZip([{ name: "a.jpg", blob: new Blob(["x"]) }]))], auto)).rejects.toThrow(/no chat text/);
+    const silent = JSON.stringify({ name: "Hikers", messages: [{ id: 1, type: "service", date: "2025-03-12T14:00:00", actor_id: "user1", action: "create_group" }] });
+    await expect(openFiles([file("result.json", silent)], auto)).rejects.toThrow(/Nobody has written/);
+  });
+
+  test("a chat that begins with a bracket is no JSON, and records may stand one on each line", () => {
+    expect(open(chat).messages).toHaveLength(2);
+    expect(open('{"sent_at": 1741788300, "from": "Ada", "body": "hello there"}\n{"sent_at": 1741788360, "from": "Bob", "body": "oh hi you"}\n{"sent_at": 1741788390, "from": "Ada", "body": "nice to see"}', "log.jsonl").people).toEqual(["Ada", "Bob"]);
   });
 
   test("writes a ZIP that can be read again", async () => {

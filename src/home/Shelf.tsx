@@ -10,7 +10,7 @@ export function Sources({ open }: { open?: string }) {
     <div className="spines">
       {sources.map(({ name, files, colour, steps, note }) => (
         <details key={name} name="source" className="spine" open={name === open}>
-          <summary style={{ background: colour === "tomato" ? "var(--press)" : paint[colour], color: inkOn(paint[colour]) }}>
+          <summary style={{ background: colour === "tomato" ? "var(--press)" : colour === "navy" ? "var(--night)" : paint[colour], color: inkOn(paint[colour]) }}>
             <span className="spine-name">{name}</span>
             <span className="spine-files" translate="no">
               {files}

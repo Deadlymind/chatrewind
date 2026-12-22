@@ -62,12 +62,21 @@ export function bundle(list: readonly number[], most: number): number[] {
   });
 }
 
+/** For how many of the things it counts one mark on a poster stands. Only of a very large chat for more than one. */
+export const marksFor = {
+  total: ({ bars }: Pick<Figures, "bars">): number => (bars.size < 1 ? 1 : Math.ceil(bars.counts.length / 366)),
+  streak: ({ streaks }: Pick<Figures, "streaks">): number => Math.ceil((streaks[0]?.days ?? 1) / 130),
+  media: ({ mediaTotal, links }: Pick<Figures, "mediaTotal" | "links">): number => Math.max(1, Math.ceil((mediaTotal + links.total) / 700)),
+};
+/** Sums neighbours, always so many of them. */
+const together = (list: readonly number[], each: number): number[] => Array.from({ length: Math.ceil(list.length / each) }, (_, index) => list.slice(index * each, (index + 1) * each).reduce((sum, count) => sum + count, 0));
+
 /** The whole tape along the lower edge, with the place marked that the poster is about. Returns its upper edge. */
 function foot(sheet: Sheet, figures: Figures, look: Look, scheme: Scheme, mark?: Days): number {
   const { foot: height } = place(sheet);
   const top = sheet.height - height;
   sheet.rect(0, top, 1080, height, scheme.tape);
-  const sign = look.signed ? 236 : 0;
+  const sign = look.signed ? 266 : 0;
   const bars = bundle(figures.bars.counts, 122);
   const most = Math.max(1, ...bars);
   const from = edge;
@@ -104,7 +113,7 @@ const total: Draw = (sheet, figures, look, scheme) => {
   // part between the first and the last message is drawn, not the hours around it.
   const { size: grain, counts } = figures.bars;
   const said = counts.map((count, index) => (count ? index : -1)).filter((index) => index >= 0);
-  const rays = bundle(grain < 1 ? counts.slice(said[0], said[said.length - 1] + 1) : counts, 366);
+  const rays = grain < 1 ? counts.slice(said[0], said[said.length - 1] + 1) : together(counts, marksFor.total(figures));
   // Measured against a loud day, not the loudest: one wild Sunday must not flatten the year.
   const loud = Math.max(1, [...rays].sort((a, b) => a - b)[Math.floor(rays.length * 0.95)]);
   const hub = 150;
@@ -218,20 +227,20 @@ const streak: Draw = (sheet, figures, look, scheme) => {
   const [run] = figures.streaks;
   let y = head(sheet, t("Days in a row"), scheme);
   if (look.dates) y = sheet.lines(t("{first} to {last}", { first: say.date(run.first), last: say.date(run.first + run.days - 1) }), edge, y + 50, inner, 1, { size: 46, fill: scheme.note });
-  y = sheet.lines(t("One ring for each day. The broad ones are Sundays."), edge, y + (look.dates ? -4 : 46), inner, 2, { size: 34, weight: 500, fill: scheme.note });
+  const each = marksFor.streak(figures);
+  y = sheet.lines(each > 1 ? t("One ring for every {number} days.", { number: each }) : t("One ring for each day. The broad ones are Sundays."), edge, y + (look.dates ? -4 : 46), inner, 2, { size: 34, weight: 500, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme, { first: run.first, last: run.first + run.days - 1 });
   const radius = Math.min(500, (base - y - 20) / 2);
   const [cx, cy] = [540, y - 6 + (base - y) / 2];
   // A reel: one more winding of the tape for each day, thicker when more was said.
   const start = run.first - figures.first;
-  const single = run.days <= 130;
-  const days = bundle(figures.perDay.slice(start, start + run.days), 130);
+  const days = together(figures.perDay.slice(start, start + run.days), each);
   const most = Math.max(...days);
   const hub = radius * 0.4;
   const pitch = Math.min(30, (radius - hub) / days.length);
   sheet.disc(cx, cy, hub - 6, scheme.spot);
   days.forEach((count, index) => {
-    const sunday = single && weekdayOf(run.first + index) === 6;
+    const sunday = each === 1 && weekdayOf(run.first + index) === 6;
     sheet.ring(cx, cy, hub + (index + 0.5) * pitch, pitch * (sunday ? 0.95 : 0.2 + 0.35 * Math.sqrt(count / most)), sunday ? scheme.calm : scheme.loud);
   });
   if (hub + pitch * days.length < radius * 0.9) sheet.ring(cx, cy, radius - 4, 6, scheme.loud);
@@ -423,17 +432,17 @@ const night: Draw = (sheet, figures, look, scheme) => {
   const moon = { x: sheet.across(1080 - 190), y: y + (floor - y) * 0.36, r: Math.min(190, (floor - y) * 0.36) };
   const bite = moon.r * 0.82;
   const cut = sheet.rtl ? 1 : -1;
-  const stars: string[] = [];
-  figures.nights.minutes.forEach((minute, index) => {
+  const [top, field] = [y + 14, floor - y - 40];
+  const stars = figures.nights.minutes.map((minute, index) => {
     const x = edge + (inner * (minute + ((index * 0.37) % 1))) / 300;
-    // The golden ratio spreads them evenly without a pattern.
-    const at = y + 14 + (floor - y - 40) * ((index * 0.618_033_99) % 1);
-    if (Math.hypot(x - moon.x, at - moon.y) < moon.r + 16) return;
-    stars.push(star(x, at, 7 + ((index * 7) % 10)));
+    // The golden ratio spreads them evenly without a pattern. None is lost behind the moon.
+    let part = (index * 0.618_033_99) % 1;
+    for (let tries = 0; tries < 12 && Math.hypot(x - moon.x, top + field * part - moon.y) < moon.r + 16; tries += 1) part = (part + 0.381_966) % 1;
+    return star(x, top + field * part, 7 + ((index * 7) % 10));
   });
-  sheet.path(stars.join(""), scheme.note);
   sheet.disc(moon.x, moon.y, moon.r, scheme.loud);
   sheet.disc(moon.x + cut * moon.r * 0.42, moon.y - moon.r * 0.18, bite, scheme.ground);
+  sheet.path(stars.join(""), scheme.note);
   for (let at = 0; at <= 5; at += 1) sheet.fixed(say.hour(at), edge + (inner * at) / 5, base - 22, { size: 28, fill: scheme.note, anchor: at === 0 ? "start" : at === 5 ? "end" : "middle" });
 };
 
@@ -451,10 +460,12 @@ const words: Draw = (sheet, figures, look, scheme) => {
   const columns = sheet.height > 1500 || rest.length < 6 ? 1 : 2;
   const rows = Math.ceil(rest.length / columns);
   const step = Math.min(columns === 1 ? 280 : 108, (base - y) / Math.max(1, rows));
+  // A short list stands at the foot of the paper, and the room above it is left to the large word.
+  const top = base - rows * step;
   const width = (inner - (columns - 1) * 40) / columns;
   rest.forEach((span, index) => {
     const x = edge + Math.floor(index / rows) * (width + 40);
-    const line = y + (index % rows) * step + step * (step > 108 ? 0.62 : 0.7);
+    const line = top + (index % rows) * step + step * (step > 108 ? 0.62 : 0.7);
     const when = span.unit === "month" ? say.month(span.first, "short") : say.span(span);
     // The fewer there are, the larger they stand.
     const grown = Math.min(1.5, Math.max(1, step / 130));
@@ -535,7 +546,7 @@ const media: Draw = (sheet, figures, look, scheme) => {
   });
   y += Math.ceil(Math.min(6, kinds.length) / 2) * 62 - 20;
   const base = foot(sheet, figures, look, scheme) - 30;
-  const each = Math.max(1, Math.ceil(sum / 700));
+  const each = marksFor.media(figures);
   const list = kinds.flatMap(({ kind, count }, index) => Array.from({ length: Math.max(1, Math.round(count / each)) }, () => ({ kind, colour: index % 2 ? scheme.calm : scheme.loud })));
   let columns = 1;
   while (Math.ceil(list.length / columns) * (inner / columns) > base - y) columns += 1;

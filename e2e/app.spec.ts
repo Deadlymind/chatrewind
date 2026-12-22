@@ -92,17 +92,17 @@ test.describe("the front page", () => {
     await page.goto("/");
     await settle(page);
     const count = page.locator(".masks-count");
-    await expect(count).toContainText("0 names and 0 words");
+    await expect(count).toHaveText("No name and no word can be read");
     await page.getByRole("button", { name: "Uncover the names" }).click();
-    await expect(count).toContainText("6 names and 0 words");
+    await expect(count).toHaveText("Can be read: 6 names");
     await page.getByRole("button", { name: "Uncover the words" }).click();
-    await expect(count).toContainText("6 names and 12 words");
+    await expect(count).toHaveText("Can be read: 6 names and 12 words");
     await page.locator(".masks").scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await shoot(page, "app-home-masks-off");
     await page.getByRole("button", { name: "Cover the names" }).click();
     await page.getByRole("button", { name: "Cover the words" }).click();
-    await expect(count).toContainText("0 names and 0 words");
+    await expect(count).toHaveText("No name and no word can be read");
   });
 
   test("the ring is cut elsewhere and the cut goes along into the workspace", async ({ page }) => {
@@ -226,9 +226,9 @@ test.describe("the workspace", () => {
 
     await page.getByRole("switch", { name: "Names" }).click();
     await expect(stage).toContainText("Quentin");
-    await expect(check).toContainText("3 names and 0 words can be read");
+    await expect(check).toHaveText("Can be read: 3 names");
     await page.getByRole("switch", { name: "Words" }).click();
-    await expect(check).toContainText(/3 names and [1-9]\d* words/);
+    await expect(check).toHaveText(/^Can be read: 3 names and [1-9]\d* words?$/);
     const named = await saved(page, () => page.getByRole("button", { name: "Save all as ZIP" }).click());
     expect(named.name).toBe("Surprise for Quentin.zip");
     expect(problems).toEqual([]);
@@ -251,6 +251,10 @@ test.describe("the workspace", () => {
     await page.getByRole("button", { name: "About this chat" }).click();
     await shoot(page, "app-about-the-chat");
     await page.getByRole("checkbox", { name: /Keep this chat on this device/ }).check();
+    await page.keyboard.press("Escape");
+    // A file that is no chat takes nothing away.
+    await openChat(page, { name: "poem.txt", mimeType: "text/plain", buffer: Buffer.from("Roses are red") });
+    await expect(page.locator(".note.bad")).toBeVisible();
     await page.waitForTimeout(1200);
     await page.reload();
     await expect(title).toHaveText("Surprise for Quentin");
@@ -314,6 +318,13 @@ test.describe("the workspace", () => {
     await shoot(page, "app-search");
     await panel.locator(".message button").nth(5).click();
     await expect(panel.locator("[data-here]")).toBeVisible();
+    // Reading back does not move the message that was looked for.
+    const listed = await panel.locator(".message").count();
+    const before = await panel.locator("[data-here]").boundingBox();
+    await panel.getByRole("button", { name: "Earlier messages" }).click();
+    await expect.poll(() => panel.locator(".message").count()).toBeGreaterThan(listed);
+    const after = await panel.locator("[data-here]").boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 99))).toBeLessThan(80);
     await page.getByRole("button", { name: "Back to the results" }).click();
     await expect(panel.locator("mark").first()).toBeVisible();
     await field.fill("xylophone");
@@ -452,6 +463,13 @@ test.describe("the workspace", () => {
         requestAnimationFrame(look);
       });
     });
+    // Whoever changes their mind keeps what was there.
+    const club = await page.getByRole("heading", { level: 1 }).textContent();
+    await openChat(page, file);
+    await page.locator(".busy").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".busy")).toBeHidden();
+    await page.waitForTimeout(3000);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(club ?? "");
     const start = Date.now();
     await openChat(page, file);
     await expect(page.locator(".busy")).toBeVisible();
@@ -570,7 +588,7 @@ test.describe("on a phone", () => {
     await page.touchscreen.tap(60, 380);
     await expect(story.getByText("2 of 12")).toBeVisible();
     await swipe(page, [280, 400], [120, 404]);
-    await expect(story.getByText("3 of 12")).toBeVisible();
+    await expect(story.locator(".story-count")).toHaveText("3 of 12");
     await shoot(page, "app-phone-story");
     for (const name of ["Previous poster", "Next poster", "Play", "Close"]) {
       const key = story.getByRole("button", { name });
@@ -579,9 +597,31 @@ test.describe("on a phone", () => {
       expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(44);
     }
     await story.getByRole("button", { name: "Next poster" }).tap();
-    await expect(story.getByText("4 of 12")).toBeVisible();
+    await expect(story.locator(".story-count")).toHaveText("4 of 12");
     await story.getByRole("button", { name: "Close" }).tap();
     await expect(story).toBeHidden();
+  });
+
+  test("a finger moves the cut of the ring and scrolls beside it", async ({ page }) => {
+    await page.goto("/");
+    await settle(page, 1200);
+    const ring = page.getByRole("slider", { name: "Where the period is cut" });
+    await ring.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const start = await ring.getAttribute("aria-valuetext");
+    const box = await ring.boundingBox();
+    const hold = await page.locator(".ring-hold").boundingBox();
+    if (!box || !hold) throw new Error("no ring");
+    // The cut stands at the lowest point. A quarter of a turn takes it to the left.
+    const [x, y] = [hold.x + hold.width / 2, hold.y + hold.height / 2];
+    await swipe(page, [box.x + box.width / 2 - 90, y - 30], [box.x + box.width / 2 - 90, y - 150]);
+    await expect(ring).toHaveAttribute("aria-valuetext", start ?? "");
+    await ring.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    const now = await page.locator(".ring-hold").boundingBox();
+    const [holdX, holdY] = [(now?.x ?? x) + 32, (now?.y ?? y) + 32];
+    await swipe(page, [holdX, holdY], [holdX - 140, holdY - 60]);
+    await expect(ring).toHaveAttribute("aria-valuetext", /^\d+ (?:August|September) 2025$/);
   });
 
   test("buttons are large enough for a finger", async ({ page }) => {
@@ -599,6 +639,24 @@ test.describe("on a phone", () => {
       expect([...new Set(small)]).toEqual([]);
     }
   });
+});
+
+test("an address without a page shows the way back", async ({ page }) => {
+  const response = await page.goto("/a/tape/that/never/was/");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This part of the tape is blank");
+  await settle(page);
+  await shoot(page, "app-no-page");
+  await page.getByRole("link", { name: "Rewind a chat" }).last().click();
+  await expect(page).toHaveURL(/\/editor\/$/);
+});
+
+test("a cut from the front page arrives in another language too", async ({ page }) => {
+  await page.goto("/editor/?poster=versus&cut=2025-10-01&lang=de");
+  await page.waitForFunction(() => document.documentElement.lang === "de");
+  await expect(page.locator(".compare-table thead")).toContainText("1. Oktober");
+  await expect(page.locator('.compare input[type="date"]')).toHaveValue("2025-10-01");
+  await expect(current(page)).toHaveAttribute("data-track", "versus");
 });
 
 test("other sizes, themes and languages", async ({ page }) => {

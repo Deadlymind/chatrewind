@@ -23,7 +23,8 @@ export function wordsOf(text: string): string[] {
   return plain.match(wordPattern)?.filter((word) => !word.includes("\u20e3")) ?? [];
 }
 
-export const emojiOf = (text: string): string[] => (/[^\u0000-\u00ff]|\u20e3/.test(text) ? (text.match(emojiPattern) ?? []).filter((mark) => mark.length <= 64) : []);
+/** The signs for copyright and trade marks are pictures only when a letter for pictures follows them. */
+export const emojiOf = (text: string): string[] => (/[^\u0000-\u00ff]|\u20e3/.test(text) ? (text.match(emojiPattern) ?? []).filter((mark) => mark.length <= 64 && !/^[©®™]$/.test(mark)) : []);
 
 /** The sites that a text links to, without "www.". */
 export function sitesOf(text: string): string[] {

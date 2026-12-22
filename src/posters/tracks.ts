@@ -5,7 +5,7 @@ import { type Kind, mediaKinds } from "@/engine/types";
 import { plural, t } from "@/i18n";
 import type { SchemeName } from "./palette";
 import * as say from "./say";
-import { countOf, type Figures, type Look, type TrackId, trackIds, whoIs } from "./scenes";
+import { countOf, type Figures, type Look, marksFor, type TrackId, trackIds, whoIs } from "./scenes";
 
 type View = Pick<Look, "names" | "nicknames" | "words" | "dates">;
 export type Row = { name: string; value: string; share?: number; own?: boolean };
@@ -45,7 +45,14 @@ const gapDays = (gap: { from: number; to: number }) => (gap.to - gap.from) / 100
 export const tracks: Record<TrackId, Track> = {
   total: {
     title: () => t("The whole tape"),
-    means: (figures) => (figures.bars.size < 1 ? t("Every message in this period, from the first at the left to the last at the right. Notices such as “Ada joined” are left out.") : t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out.")),
+    means: (figures) => {
+      const each = marksFor.total(figures);
+      return figures.bars.size < 1
+        ? t("Every message in this period, from the first at the left to the last at the right. Notices such as “Ada joined” are left out.")
+        : each > 1
+          ? t("Every message in this period, one ray for every {number} days. Notices such as “Ada joined” are left out.", { number: each })
+          : t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out.");
+    },
     colour: "tomato",
     at: (figures) => figures.last,
     exact: true,
@@ -54,7 +61,7 @@ export const tracks: Record<TrackId, Track> = {
     rows: (figures) => [
       { name: t("Messages"), value: say.number(figures.total) },
       { name: t("Messages per day"), value: say.number(figures.total / figures.perDay.length, 1) },
-      { name: t("Days with messages"), value: `${say.number(figures.activeDays)} / ${say.number(figures.perDay.length)}` },
+      { name: t("Days with messages"), value: t("{number} of {total}", { number: say.number(figures.activeDays), total: say.number(figures.perDay.length) }) },
       { name: t("Words"), value: say.number(figures.words.total) },
       { name: t("Conversations"), value: say.number(figures.conversations) },
       { name: t("People"), value: say.number(figures.people.length) },
@@ -78,7 +85,7 @@ export const tracks: Record<TrackId, Track> = {
   },
   day: {
     title: () => t("The loudest day"),
-    means: () => t("The day with the most messages. Each dot is one message, in the order in which they were written."),
+    means: ({ day: { each } }) => (each > 1 ? t("The day with the most messages. Each dot stands for {number} of them, in the order in which they were written.", { number: each }) : t("The day with the most messages. Each dot is one message, in the order in which they were written.")),
     colour: "navy",
     at: (figures) => figures.day.day,
     exact: true,
@@ -151,7 +158,7 @@ export const tracks: Record<TrackId, Track> = {
     means: () => t("The first message after eight hours of silence starts a conversation. A larger bubble means more of them."),
     colour: "tomato",
     at: (figures) => figures.places.starter,
-    missing: alone,
+    missing: (figures) => alone(figures) ?? (figures.conversations ? undefined : t("No conversation began in this period.")),
     brief: (figures) => say.number(Math.max(...figures.people.map((one) => one.starts))),
     says: (figures, view) => {
       const [best] = [...figures.people].sort((a, b) => b.starts - a.starts);
@@ -161,7 +168,7 @@ export const tracks: Record<TrackId, Track> = {
   },
   share: {
     title: () => t("Who wrote how much"),
-    means: () => t("Everybody’s share of all messages. The height of each band is exact."),
+    means: () => t("Everybody’s share of all messages. The smaller bands are drawn a little taller than their share, so that they can be read."),
     colour: "white",
     at: (figures) => figures.places.share,
     missing: alone,
@@ -194,7 +201,7 @@ export const tracks: Record<TrackId, Track> = {
   },
   night: {
     title: () => t("After midnight"),
-    means: () => t("Messages between midnight and five in the morning, one star for each, placed at the minute it was sent."),
+    means: ({ nights: { each } }) => (each > 1 ? t("Messages between midnight and five in the morning, one star for every {number}, placed at the minute it was sent.", { number: each }) : t("Messages between midnight and five in the morning, one star for each, placed at the minute it was sent.")),
     colour: "navy",
     at: (figures) => figures.places.night,
     missing: (figures) => (figures.nights.total ? undefined : t("Nobody wrote between midnight and five.")),
@@ -220,7 +227,14 @@ export const tracks: Record<TrackId, Track> = {
   },
   words: {
     title: (figures) => (figures.words.spans[0]?.unit === "quarter" ? t("The word of the quarter") : figures.words.spans[0]?.unit === "year" ? t("The word of the year") : t("The word of the month")),
-    means: () => t("The word that sets each month apart: used often then, and much less in all the others. Names, links and small words such as “and” do not count."),
+    means: ({ words: { spans } }) =>
+      spans.length < 2
+        ? t("The word that stands in the most messages. Names, links and small words such as “and” do not count.")
+        : spans[0].unit === "quarter"
+          ? t("The word that sets each quarter apart: used often then, and much less in all the others. Names, links and small words such as “and” do not count.")
+          : spans[0].unit === "year"
+            ? t("The word that sets each year apart: used often then, and much less in all the others. Names, links and small words such as “and” do not count.")
+            : t("The word that sets each month apart: used often then, and much less in all the others. Names, links and small words such as “and” do not count."),
     colour: "tomato",
     at: (figures) => {
       const best = figures.words.spans.reduce<{ first: number; last: number; messages: number } | undefined>((most, span) => (span.messages > (most?.messages ?? 0) ? span : most), undefined);
@@ -242,7 +256,12 @@ export const tracks: Record<TrackId, Track> = {
   },
   media: {
     title: () => t("Sent without words"),
-    means: () => t("Photos, videos, voice messages, stickers and links, one shape for each. If the export only says that something was left out, it counts as an attachment."),
+    means: (figures) => {
+      const each = marksFor.media(figures);
+      return each > 1
+        ? t("Photos, videos, voice messages, stickers and links, one shape for every {number}. If the export only says that something was left out, it counts as an attachment.", { number: each })
+        : t("Photos, videos, voice messages, stickers and links, one shape for each. If the export only says that something was left out, it counts as an attachment.");
+    },
     colour: "butter",
     at: (figures) => figures.places.media,
     missing: (figures) => (figures.mediaTotal + figures.links.total ? undefined : t("Nothing but words was sent.")),
