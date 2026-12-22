@@ -7,7 +7,7 @@ import type { Asks, Contents, Name } from "./protocol";
 import { placeAt, read, search } from "./search";
 import type { Chat } from "./types";
 
-export type Desk = { [K in Name]: (ask: Asks[K]["ask"], progress: (done: number) => void) => Asks[K]["answer"] | Promise<Asks[K]["answer"]> };
+type Desk = { [K in Name]: (ask: Asks[K]["ask"], progress: (done: number) => void) => Asks[K]["answer"] | Promise<Asks[K]["answer"]> };
 
 export function contentsOf(chat: Chat): Contents {
   const years = new Map<number, number>();

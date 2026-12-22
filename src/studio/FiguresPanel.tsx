@@ -1,18 +1,24 @@
 "use client";
 import { BookOpenText, Scissors, UserPen } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, Fragment } from "react";
 import type { Contents } from "@/engine/protocol";
 import { DAY } from "@/engine/clock";
 import { plural, t } from "@/i18n";
 import { paint } from "@/posters/palette";
 import * as say from "@/posters/say";
 import type { Figures, Look, TrackId } from "@/posters/scenes";
-import { tracks } from "@/posters/tracks";
+import { type Row, tracks } from "@/posters/tracks";
 import { colourOf } from "@/deck/shown";
 import type { Colours } from "./arrangement";
 import { type Compare, lastYears } from "./period";
 
 const aboutPeople: readonly TrackId[] = ["first", "starter", "share", "night", "silence", "emoji", "media"];
+
+/** The rows below each heading. */
+function groupsOf(rows: Row[]): Row[][] {
+  const heads = rows.flatMap(({ group }, index) => (group || !index ? [index] : []));
+  return heads.map((from, index) => rows.slice(from, heads[index + 1]));
+}
 
 type Props = {
   figures: Figures;
@@ -57,16 +63,21 @@ export function FiguresPanel({ figures, contents, look, track, day, colours, com
       <h2>{title(figures)}</h2>
       <p>{means(figures)}</p>
       {track === "versus" ? <Comparison figures={figures} contents={contents} look={look} compare={compare} setCompare={setCompare} day={day} cutHere={cutHere} /> : null}
-      {track !== "versus" && list.length ? (
-        <dl className="figures-list" data-user-content="">
-          {list.map(({ name, value, share }) => (
-            <div key={`${name} ${value}`} style={share === undefined ? undefined : ({ "--share": `${Math.max(1.5, share * 100).toFixed(1)}%` } as CSSProperties)} data-bar={share === undefined ? undefined : ""}>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
-            </div>
+      {track === "versus"
+        ? null
+        : groupsOf(list).map((group) => (
+            <Fragment key={group[0].group ?? ""}>
+              {group[0].group ? <h3>{group[0].group}</h3> : null}
+              <dl className="figures-list" data-user-content="">
+                {group.map(({ name, value, share }) => (
+                  <div key={`${name} ${value}`} style={share === undefined ? undefined : ({ "--share": `${share && Math.max(1.5, share * 100).toFixed(1)}%` } as CSSProperties)} data-bar={share === undefined ? undefined : ""}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Fragment>
           ))}
-        </dl>
-      ) : null}
       <div className="figures-keys">
         <button type="button" className="key slim" onClick={read}>
           <BookOpenText size={18} aria-hidden="true" />

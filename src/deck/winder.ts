@@ -3,7 +3,7 @@
 // One object, one clock, no library: a drag, a throw, a wind to a place and playback all change the
 // same position, and any of them can interrupt the others.
 
-export type Mode = "still" | "held" | "glide" | "wind" | "play";
+type Mode = "still" | "held" | "glide" | "wind" | "play";
 
 /** How fast the tape settles after it was let go, per second. */
 const pull = 6.5;

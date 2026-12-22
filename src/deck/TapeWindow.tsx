@@ -4,6 +4,7 @@ import { monthsBetween } from "@/engine/clock";
 import { t } from "@/i18n";
 import { inkOn } from "@/posters/palette";
 import * as say from "@/posters/say";
+import { sideways, useFinger } from "./finger";
 import { Reel } from "./Reel";
 import { radiusOf, turnOf } from "./reel";
 import type { Winder } from "./winder";
@@ -53,6 +54,7 @@ type Props = {
 export function TapeWindow({ winder, first, days, bars, splices, hits, describe, cut, onSpace }: Props) {
   const own = useId();
   const root = useRef<HTMLDivElement>(null);
+  useFinger(root, sideways);
   const strip = useRef<SVGSVGElement>(null);
   const { day: scale, bar } = scaleOf(days, bars.size);
   const width = days * scale;
@@ -94,8 +96,8 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         colour,
         shape: `M${(from + 7).toFixed(1)} 0H${(to + 7).toFixed(1)}L${(to - 7).toFixed(1)} ${height}H${(from - 7).toFixed(1)}z`,
         d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < to)),
-        // The month below it is read on it as well, in the same ink as the bars.
-        under: names.filter(({ x, end: until }) => until > from && x < to + 7),
+        // The month below it is read on it as well, in the same ink as the bars. Behind the end there is none.
+        under: names.filter(({ x, end: until }) => until > from && x < (end ? from : to + 7)),
       };
     });
     return { waves: boxes(shapes), inks: covered, marks: names };

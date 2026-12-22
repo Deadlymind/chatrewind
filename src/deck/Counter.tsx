@@ -5,7 +5,7 @@ import type { Winder } from "./winder";
 const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
 /** How far each wheel has turned for this day. The last one rolls, the others follow when it passes nine. */
-export function wheels(value: number, count: number): number[] {
+function wheels(value: number, count: number): number[] {
   return Array.from({ length: count }, (_, index) => {
     const unit = 10 ** (count - 1 - index);
     const whole = Math.floor(value / unit) % 10;

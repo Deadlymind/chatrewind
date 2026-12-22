@@ -8,7 +8,7 @@ import { fold } from "./words";
 export type Hit = { index: number; at: number; who: number; text: string; kind: Kind; marks: [from: number, to: number][] };
 export type Found = { total: number; hits: Hit[]; days: [day: number, count: number][]; people: [id: number, count: number][] };
 
-export function termsOf(query: string): string[] {
+function termsOf(query: string): string[] {
   const terms: string[] = [];
   for (const [, exact, word] of query.matchAll(/["“”„]([^"“”„]+)["“”„]|(\S+)/g)) {
     const term = fold(exact ?? word).trim();

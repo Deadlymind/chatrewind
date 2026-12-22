@@ -4,6 +4,7 @@ import type { Scene } from "@/posters/sheet";
 import { Poster } from "@/posters/Poster";
 import * as say from "@/posters/say";
 import { drawDay, type Figures, type Look, type TrackId } from "@/posters/scenes";
+import { sideways, useFinger } from "./finger";
 import { scaleOf } from "./TapeWindow";
 import { useAtStop, useDay, useMode } from "./useWinder";
 import type { Winder } from "./winder";
@@ -12,7 +13,7 @@ import type { Winder } from "./winder";
 export type Shown = { track: TrackId; place: number; title: string; says: string; scene: Scene };
 
 /** How far a poster stands out of the tape: 1 at its place, 0 half-way to the next one. */
-export function riseOf(position: number, place: number, before: number | undefined, after: number | undefined, grain = 1): number {
+function riseOf(position: number, place: number, before: number | undefined, after: number | undefined, grain = 1): number {
   const away = position - place;
   const beside = away < 0 ? before : after;
   const reach = Math.min(9 * grain, beside === undefined ? 9 * grain : Math.abs(beside - place) / 2);
@@ -38,6 +39,7 @@ type Props = {
  */
 export function Stage({ winder, figures, look, posters, leaf, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  useFinger(box, sideways);
   const hand = useRef<{ x: number; position: number; moved: boolean } | undefined>(undefined);
   const scale = scaleOf(figures.perDay.length, figures.bars.size).day;
   const [start] = useState(winder.position);

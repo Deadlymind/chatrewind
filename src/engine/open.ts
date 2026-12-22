@@ -12,7 +12,7 @@ export const accepted = ".txt,.zip,.json,.jsonl,.csv,.tsv";
 const largest = 300 * 1024 * 1024;
 
 export type OpenOptions = { order: Order; columns?: ColumnRole[]; pick?: number };
-export type Opened = { chat: Chat } | { choices: Choice[] };
+type Opened = { chat: Chat } | { choices: Choice[] };
 
 /** "WhatsApp Chat with Hiking Club.txt" is the chat "Hiking Club", in whatever language the phone speaks. */
 export function titleOf(file: string): string {

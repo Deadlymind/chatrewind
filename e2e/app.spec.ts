@@ -229,6 +229,11 @@ test.describe("the workspace", () => {
     await expect(check).toHaveText("Can be read: 3 names");
     await page.getByRole("switch", { name: "Words" }).click();
     await expect(check).toHaveText(/^Can be read: 3 names and [1-9]\d* words?$/);
+    // The words that are said most stand beside the poster, now that they may be seen.
+    await row(page, "words").getByRole("button", { name: /The word of the month/ }).first().click();
+    await expect(page.locator(".figures")).toContainText(/Most used words.*cake/);
+    await page.waitForTimeout(1200);
+    await shoot(page, "app-words");
     const named = await saved(page, () => page.getByRole("button", { name: "Save all as ZIP" }).click());
     expect(named.name).toBe("Surprise for Quentin.zip");
     expect(problems).toEqual([]);
@@ -513,6 +518,7 @@ test.describe("with the keyboard alone", () => {
     await settle(page, 600);
     await page.locator("body").press("ArrowRight");
     await expect(current(page)).toHaveAttribute("data-track", "week");
+    await expect(page.locator(".figures")).toContainText(/Messages by day of the week.*Monday.*Messages by hour.*23:00/);
     await page.locator("body").press("ArrowLeft");
     await expect(current(page)).toHaveAttribute("data-track", "total");
   });
@@ -569,8 +575,13 @@ test.describe("on a phone", () => {
 
     await page.getByRole("button", { name: "More ways to save" }).click();
     await shoot(page, "app-phone-more");
-    const all = await saved(page, () => page.locator(".menu").getByRole("button", { name: "Save all as ZIP" }).click());
+    const all = await saved(page, async () => {
+      await page.locator(".menu").getByRole("button", { name: "Save all as ZIP" }).click();
+      // The large key at the lower edge shows how far it is.
+      await expect(page.getByRole("button", { name: /^Drawing \d+ of 12$/ })).toBeInViewport();
+    });
     expect(all.name).toBe("Posters.zip");
+    await expect(save).toBeInViewport();
     expect(problems).toEqual([]);
   });
 
@@ -600,6 +611,20 @@ test.describe("on a phone", () => {
     await expect(story.locator(".story-count")).toHaveText("4 of 12");
     await story.getByRole("button", { name: "Close" }).tap();
     await expect(story).toBeHidden();
+  });
+
+  test("the first tap after a quick swipe counts", async ({ page }) => {
+    await page.goto("/editor/");
+    await settle(page, 600);
+    const format = (name: string) => page.getByRole("button", { name, exact: true });
+    const [strip, stage] = [await tape(page).boundingBox(), await page.locator(".stage").boundingBox()];
+    if (!strip || !stage) throw new Error("no tape");
+    await swipe(page, [260, strip.y + 60], [80, strip.y + 62]);
+    await format("Square").tap();
+    await expect(format("Square")).toHaveAttribute("aria-pressed", "true");
+    await swipe(page, [stage.x + stage.width * 0.8, stage.y + 120], [stage.x + stage.width * 0.2, stage.y + 122]);
+    await format("Story").tap();
+    await expect(format("Story")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("a finger moves the cut of the ring and scrolls beside it", async ({ page }) => {

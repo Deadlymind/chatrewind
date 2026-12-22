@@ -59,7 +59,7 @@ const share = (cells: string[], test: (cell: string) => boolean): number => {
 };
 
 /** Says what every column is, from its heading and from what stands in it. */
-export function guessColumns(rows: string[][]): { roles: ColumnRole[]; header: boolean } {
+function guessColumns(rows: string[][]): { roles: ColumnRole[]; header: boolean } {
   const width = Math.max(...rows.slice(0, 200).map((row) => row.length));
   const isMoment = (cell: string) => readMoment(cell) !== undefined;
   const header = rows.length > 1 && !(rows[0] ?? []).some(isMoment) && rows.slice(1, 40).some((row) => row.some(isMoment));

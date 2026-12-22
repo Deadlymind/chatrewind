@@ -6,7 +6,7 @@ type Loose = Record<string, unknown>;
 const isObject = (value: unknown): value is Loose => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** These files spell every letter beyond ASCII as its single bytes: "Ã©" is "é", taken apart. */
-export function mend(text: unknown): string {
+function mend(text: unknown): string {
   if (typeof text !== "string") return "";
   if (!/[\u0080-\u00ff]/.test(text) || /[\u0100-\uffff]/.test(text)) return text;
   try {

@@ -4,14 +4,14 @@ import { type Face, fit, fitLines, widthOf } from "./measure";
 import { paint } from "./palette";
 
 export type Anchor = "start" | "middle" | "end";
-export type Shape =
+type Shape =
   | { s: "rect"; x: number; y: number; w: number; h: number; fill: string }
   | { s: "disc"; x: number; y: number; r: number; fill: string }
   | { s: "path"; d: string; fill?: string; stroke?: string; line?: number }
   | { s: "text"; x: number; y: number; text: string; size: number; face: Face; weight: number; fill: string; anchor: Anchor; turn?: number; own?: boolean; room?: number };
 
 export type Scene = { width: number; height: number; rtl: boolean; ground: string; shapes: Shape[] };
-export type TextStyle = { size: number; face?: Face; weight?: number; fill: string; anchor?: Anchor; turn?: number; own?: boolean };
+type TextStyle = { size: number; face?: Face; weight?: number; fill: string; anchor?: Anchor; turn?: number; own?: boolean };
 
 const short = (value: number): number => Math.round(value * 10) / 10;
 

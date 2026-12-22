@@ -12,10 +12,10 @@ import type { Sample } from "@/sample-days";
 import { useSample } from "@/sample-hook";
 import { type Compare, daysOfPeriod, firstPeriod, type Period, sidesOf } from "./period";
 
-export type Way = { order: Order; columns?: ColumnRole[]; pick?: number };
+type Way = { order: Order; columns?: ColumnRole[]; pick?: number };
 export type Loaded = { files: File[]; way: Way };
-export type Busy = { doing: "reading" | "measuring"; done?: number };
-export type Problem = { text: string; columns?: Columns; loaded: Loaded };
+type Busy = { doing: "reading" | "measuring"; done?: number };
+type Problem = { text: string; columns?: Columns; loaded: Loaded };
 
 type Chat = Loaded & { contents: Contents; figures: Figures };
 type Measured = { period: Period; compare: Compare };

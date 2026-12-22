@@ -32,7 +32,7 @@ export function widthOf(text: string, face: Face, weight = 500): number {
 export const fit = (text: string, width: number, most: number, face: Face, weight?: number): number => Math.min(most, width / Math.max(0.01, widthOf(text, face, weight)));
 
 /** Breaks a text into lines. Languages without spaces break between any two letters. */
-export function wrap(text: string, width: number, size: number, face: Face, weight?: number): string[] {
+function wrap(text: string, width: number, size: number, face: Face, weight?: number): string[] {
   const words = text.split(/\s+/).flatMap((word) => (wide.test(word) && !/[\uac00-\ud7a3]/.test(word) ? [...word].map((letter, index) => (index ? letter : ` ${letter}`)) : [` ${word}`]));
   const lines: string[] = [];
   let line = "";

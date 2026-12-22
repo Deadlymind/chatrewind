@@ -19,7 +19,7 @@ const byName: [RegExp, Kind][] = [
   [/(?:^|-)(?:IMG|PHOTO)-/, "photo"],
   [/(?:^|-)(?:VID|VIDEO)-/, "video"],
 ];
-export const kindOfFile = (name: string): Kind => byName.find(([pattern]) => pattern.test(name))?.[1] ?? byEnding.find(([pattern]) => pattern.test(name))?.[1] ?? "file";
+const kindOfFile = (name: string): Kind => byName.find(([pattern]) => pattern.test(name))?.[1] ?? byEnding.find(([pattern]) => pattern.test(name))?.[1] ?? "file";
 
 /** Words for "image omitted" and the like, in the languages of this app. */
 const byWord: [RegExp, Kind][] = [

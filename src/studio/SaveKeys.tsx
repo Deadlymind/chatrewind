@@ -60,7 +60,7 @@ export function SaveKeys({ count, drawn, readable, store, storeAll, play, copyIt
         {open ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
         {say.readable(readable)}
       </p>
-      <div className="save-keys">
+      <div className="save-keys" data-drawing={drawn === undefined ? undefined : ""}>
         <button type="button" className="key main save-one" onClick={store}>
           <Download size={20} aria-hidden="true" />
           Save this poster

@@ -1,6 +1,7 @@
 "use client";
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { monthsBetween } from "@/engine/clock";
+import { from, useFinger } from "@/deck/finger";
 import type { Reader } from "@/engine/client";
 import { cutAt, type Part } from "@/engine/findings";
 import { plural, t } from "@/i18n";
@@ -10,6 +11,7 @@ import "./ring.css";
 
 const inner = 150;
 const outer = 268;
+const onTheCut = from(".ring-hold");
 
 /** The point on a circle at which a share of the whole tape stands, beginning at the top. */
 const point = (part: number, radius: number): [number, number] => [radius * Math.sin(part * 2 * Math.PI), -radius * Math.cos(part * 2 * Math.PI)];
@@ -24,6 +26,7 @@ function countDays(figures: Figures, first: number, last: number): Pick<Part, "f
 /** The days of the tape bent into a circle, with a cut that can be moved. */
 function DayRing({ figures, cut, onCut }: { figures: Figures; cut: number; onCut: (day: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  useFinger(box, onTheCut);
   const days = figures.perDay.length;
   const rays = useMemo(() => {
     const list = bundle(figures.perDay, 366);

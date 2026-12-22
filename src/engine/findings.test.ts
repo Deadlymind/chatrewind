@@ -82,6 +82,14 @@ describe("the figures", () => {
     ]);
   });
 
+  test("the most used words count messages, and a word needs two of them", () => {
+    const chat = open(["1/3/25, 08:00 - A: Boots, boots and more boots", "1/3/25, 08:01 - B: which boots?", "1/3/25, 08:02 - A: The Alps", "2/3/25, 08:00 - B: Alps it is", "2/3/25, 08:01 - A: once"].join("\n"));
+    expect(find(chat).words.top).toEqual([
+      ["Alps", 2],
+      ["boots", 2],
+    ]);
+  });
+
   test("a tape of one evening is measured in minutes", () => {
     expect([barSize(365), barSize(90), barSize(30), barSize(3), barSize(1)]).toEqual([1, 1 / 2, 1 / 4, 1 / 48, 1 / 144]);
     const { bars, perDay } = find(open("1/3/25, 20:00 - A: a\n1/3/25, 20:05 - B: b\n1/3/25, 23:59 - A: c"));

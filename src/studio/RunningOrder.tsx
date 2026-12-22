@@ -5,8 +5,11 @@ import { t } from "@/i18n";
 import { paint } from "@/posters/palette";
 import type { Figures, Look, TrackId } from "@/posters/scenes";
 import { tracks } from "@/posters/tracks";
+import { from, useFinger } from "@/deck/finger";
 import { colourOf } from "@/deck/shown";
 import { type Colours, move } from "./arrangement";
+
+const onTheGrip = from(".order-grip");
 
 type Props = {
   figures: Figures;
@@ -26,6 +29,7 @@ type Props = {
 /** The inlay card of the cassette: what is on it, in which order, and what was left out. */
 export function RunningOrder({ figures, look, order, arranged, off, colours, current, go, reorder, include, mix }: Props) {
   const list = useRef<HTMLOListElement>(null);
+  useFinger(list, onTheGrip);
   const [drag, setDrag] = useState<{ id: TrackId; to: number }>();
   const shown = drag ? move(order, drag.id, drag.to) : order;
 

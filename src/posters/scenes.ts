@@ -83,19 +83,24 @@ function foot(sheet: Sheet, figures: Figures, look: Look, scheme: Scheme, mark?:
   const room = 1080 - 2 * edge - sign;
   const step = room / bars.length;
   const where = (day: number) => from + (room * (day - figures.first)) / figures.perDay.length;
-  if (mark) {
+  const colour = scheme.ground === paint.tomato ? paint.butter : paint.tomato;
+  let marked: readonly [number, number] = [0, 0];
+  // A mark on the whole tape would say nothing.
+  if (mark && (mark.first > figures.first || mark.last < figures.last)) {
     const left = where(mark.first);
     const width = Math.max(12, where(mark.last + 1) - left);
-    sheet.rect(left - (width === 12 ? 6 : 0), top, width, height, scheme.ground === paint.tomato ? paint.butter : paint.tomato);
+    marked = width === 12 ? [left - 6, left + 6] : [left, left + width];
+    sheet.rect(marked[0], top, width, height, colour);
   }
   const tall = height * 0.6;
-  sheet.boxes(
-    bars.map((count, index) => {
-      const size = count ? Math.max(4, tall * Math.sqrt(count / most)) : 0;
-      return [from + index * step + step * 0.2, top + height / 2 - size / 2, step * 0.6, size] as const;
-    }),
-    scheme.bars,
-  );
+  const boxes = bars.map((count, index) => {
+    const size = count ? Math.max(4, tall * Math.sqrt(count / most)) : 0;
+    return [from + index * step + step * 0.2, top + height / 2 - size / 2, step * 0.6, size] as const;
+  });
+  const onMark = ([x, , width]: (typeof boxes)[number]) => x + width / 2 > marked[0] && x + width / 2 < marked[1];
+  sheet.boxes(boxes.filter((box) => !onMark(box)), scheme.bars);
+  // On the light yellow they are dark, as on the tape itself.
+  sheet.boxes(boxes.filter(onMark), colour === paint.butter ? paint.navy : scheme.bars);
   if (look.signed) sheet.fixed("ChatRewind", 1080 - edge, top + height / 2 + 10, { size: 28, weight: 700, fill: scheme.bars, anchor: "end" });
   return top;
 }
@@ -447,7 +452,7 @@ const night: Draw = (sheet, figures, look, scheme) => {
 };
 
 const words: Draw = (sheet, figures, look, scheme) => {
-  const { spans } = figures.words;
+  const { spans, top: common } = figures.words;
   const best = spans.reduce((most, span) => (span.messages > most.messages ? span : most), spans[0]);
   let y = head(sheet, best.unit === "month" ? t("The word of the month") : best.unit === "quarter" ? t("The word of the quarter") : t("The word of the year"), scheme);
   const big = look.words ? fit(best.word, inner, sheet.height > 1500 ? 400 : 300, "display") : 240;
@@ -456,27 +461,30 @@ const words: Draw = (sheet, figures, look, scheme) => {
   y += 30 + big * 1.08;
   y = sheet.lines(plural(best.messages, "{span}: in {number} message", "{span}: in {number} messages", { span: say.span(best), number: say.number(best.messages) }), edge, y + 40, inner, 2, { size: 44, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme, best) - 26;
-  const rest = spans.filter((span) => span !== best).slice(-12);
+  // Where one month is all there is, the words that follow stand in place of the other months.
+  const rest =
+    spans.length > 1
+      ? spans.filter((span) => span !== best).slice(-12).map((span) => ({ when: span.unit === "month" ? say.month(span.first, "short") : say.span(span), word: span.word }))
+      : common.filter(([word]) => word !== best.word).slice(0, 5).map(([word, count]) => ({ when: say.number(count), word }));
   const columns = sheet.height > 1500 || rest.length < 6 ? 1 : 2;
   const rows = Math.ceil(rest.length / columns);
   const step = Math.min(columns === 1 ? 280 : 108, (base - y) / Math.max(1, rows));
   // A short list stands at the foot of the paper, and the room above it is left to the large word.
   const top = base - rows * step;
   const width = (inner - (columns - 1) * 40) / columns;
-  rest.forEach((span, index) => {
+  rest.forEach(({ when, word }, index) => {
     const x = edge + Math.floor(index / rows) * (width + 40);
     const line = top + (index % rows) * step + step * (step > 108 ? 0.62 : 0.7);
-    const when = span.unit === "month" ? say.month(span.first, "short") : say.span(span);
     // The fewer there are, the larger they stand.
     const grown = Math.min(1.5, Math.max(1, step / 130));
-    const aside = (span.unit === "month" ? 104 : span.unit === "quarter" ? 180 : 110) * grown;
+    const aside = (best.unit === "month" ? 104 : best.unit === "quarter" ? 180 : 110) * grown;
     sheet.text(when, x, line, { size: fit(when, aside - 12, 34 * grown, "text", 600), fill: scheme.note });
     if (!look.words) {
       sheet.path(torn(sheet.across(x + aside + 122), line - step * 0.2, 244, step * 0.6, index % 2 ? 1.2 : -1.2), paint.butter);
       return;
     }
-    const size = fit(span.word, width - aside, Math.min(columns === 1 ? 172 : 58, step * 0.72), "display");
-    sheet.text(span.word, x + aside, line, { size, face: "display", fill: scheme.text, own: true });
+    const size = fit(word, width - aside, Math.min(columns === 1 ? 172 : 58, step * 0.72), "display");
+    sheet.text(word, x + aside, line, { size, face: "display", fill: scheme.text, own: true });
   });
 };
 
@@ -652,5 +660,6 @@ export function readable(scenes: readonly Scene[], covered: readonly Scene[], fi
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu");
     return count(all, pattern) > count(plain, pattern);
   };
-  return { names: figures.people.filter((person) => stands(person.name)).length, words: figures.words.spans.filter((span) => stands(span.word)).length };
+  const words = new Set([...figures.words.spans.map((span) => span.word), ...figures.words.top.map(([word]) => word), ...(figures.parts ?? []).flatMap((part) => part.word ?? [])]);
+  return { names: figures.people.filter((person) => stands(person.name)).length, words: [...words].filter(stands).length };
 }

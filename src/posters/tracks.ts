@@ -8,8 +8,9 @@ import * as say from "./say";
 import { countOf, type Figures, type Look, marksFor, type TrackId, trackIds, whoIs } from "./scenes";
 
 type View = Pick<Look, "names" | "nicknames" | "words" | "dates">;
-export type Row = { name: string; value: string; share?: number; own?: boolean };
-export type Track = {
+/** `group` is a heading above this row and those after it. */
+export type Row = { name: string; value: string; share?: number; group?: string };
+type Track = {
   title: (figures: Figures) => string;
   /** What is counted, in one or two sentences. */
   means: (figures: Figures) => string;
@@ -35,10 +36,11 @@ const share = (rows: Row[], sizes: number[]): Row[] => {
 const people = (figures: Figures, view: View, count: (one: Figures["people"][number]) => number, text: (one: Figures["people"][number]) => string = (one) => say.number(count(one))): Row[] => {
   const list = [...figures.people].filter((one) => count(one) > 0).sort((a, b) => count(b) - count(a) || a.id - b.id);
   return share(
-    list.map((one) => ({ name: person(figures, view, one.id), value: text(one), own: view.names || Boolean(view.nicknames[one.id]) })),
+    list.map((one) => ({ name: person(figures, view, one.id), value: text(one) })),
     list.map(count),
   );
 };
+const under = (group: string, rows: Row[]): Row[] => rows.map((row, index) => (index ? row : { ...row, group }));
 const alone = (figures: Figures) => (figures.people.length < 2 ? t("This needs at least two people.") : undefined);
 const gapDays = (gap: { from: number; to: number }) => (gap.to - gap.from) / 1000;
 
@@ -114,7 +116,7 @@ export const tracks: Record<TrackId, Track> = {
     says: (figures) => t("{time} without a word", { time: say.length(gapDays(figures.silences[0])) }),
     rows: (figures, view) =>
       share(
-        figures.silences.map((gap) => ({ name: view.dates ? t("until {date}, ended by {name}", { date: say.shortDate(dayOf(gap.to), true), name: person(figures, view, gap.who) }) : t("ended by {name}", { name: person(figures, view, gap.who) }), value: say.length(gapDays(gap)), own: view.names })),
+        figures.silences.map((gap) => ({ name: view.dates ? t("until {date}, ended by {name}", { date: say.shortDate(dayOf(gap.to), true), name: person(figures, view, gap.who) }) : t("ended by {name}", { name: person(figures, view, gap.who) }), value: say.length(gapDays(gap)) })),
         figures.silences.map(gapDays),
       ),
   },
@@ -193,10 +195,10 @@ export const tracks: Record<TrackId, Track> = {
     },
     rows: (figures) => {
       const sums = figures.week.map((row) => row.reduce((sum, count) => sum + count, 0));
-      return share(
-        sums.map((sum, index) => ({ name: say.weekday(index), value: say.number(sum) })),
-        sums,
-      );
+      return [
+        ...under(t("Messages by day of the week"), share(sums.map((sum, index) => ({ name: say.weekday(index), value: say.number(sum) })), sums)),
+        ...under(t("Messages by hour"), share(figures.hours.map((sum, hour) => ({ name: say.hour(hour), value: say.number(sum) })), figures.hours)),
+      ];
     },
   },
   night: {
@@ -218,11 +220,12 @@ export const tracks: Record<TrackId, Track> = {
     brief: (figures) => figures.emoji.top[0][0],
     says: (figures) => `${figures.emoji.top[0][0]} × ${say.number(figures.emoji.top[0][1])}`,
     rows: (figures, view) => [
+      { name: t("Emoji count"), value: say.number(figures.emoji.total) },
       ...share(
-        figures.emoji.top.map(([mark, count]) => ({ name: mark, value: say.number(count), own: true })),
+        figures.emoji.top.map(([mark, count]) => ({ name: mark, value: say.number(count) })),
         figures.emoji.top.map(([, count]) => count),
       ),
-      ...people(figures, view, (one) => one.emoji).slice(0, 5),
+      ...under(t("Who sent most"), people(figures, view, (one) => one.emoji).slice(0, 5)),
     ],
   },
   words: {
@@ -248,10 +251,19 @@ export const tracks: Record<TrackId, Track> = {
     },
     rows: (figures, view) =>
       view.words
-        ? share(
-            figures.words.spans.map((span) => ({ name: say.span(span), value: `${span.word} (${say.number(span.messages)})`, own: true })),
-            figures.words.spans.map((span) => span.messages),
-          )
+        ? [
+            ...share(
+              figures.words.spans.map((span) => ({ name: say.span(span), value: `${span.word} (${say.number(span.messages)})` })),
+              figures.words.spans.map((span) => span.messages),
+            ),
+            ...under(
+              t("Most used words"),
+              share(
+                figures.words.top.map(([word, count]) => ({ name: word, value: say.number(count) })),
+                figures.words.top.map(([, count]) => count),
+              ),
+            ),
+          ]
         : [],
   },
   media: {
@@ -277,8 +289,8 @@ export const tracks: Record<TrackId, Track> = {
           kinds.map(({ kind, count }) => ({ name: countOf(kind, count), value: "" })),
           kinds.map(({ count }) => count),
         ),
-        ...(view.words ? figures.links.sites.map(([site, count]) => ({ name: site, value: say.number(count), own: true })) : []),
-        ...people(figures, view, (one) => one.media + one.links).slice(0, 5),
+        ...(view.words ? under(t("Linked sites"), figures.links.sites.map(([site, count]) => ({ name: site, value: say.number(count) }))) : []),
+        ...under(t("Who sent most"), people(figures, view, (one) => one.media + one.links).slice(0, 5)),
       ];
     },
   },

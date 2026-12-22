@@ -110,8 +110,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 32px;
-  padding: 26px var(--side);
-  background: var(--window);
+  padding: 35px var(--side) 26px;
+  background: linear-gradient(var(--tomato) 0 3px, var(--butter) 3px 6px, var(--sky) 6px) top / 100% 9px no-repeat var(--window);
   color: #ffffff;
 }
 .foot nav {

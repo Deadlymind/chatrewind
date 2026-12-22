@@ -5,16 +5,16 @@ import { type Chat, type MediaKind, type Message, mediaKinds } from "./types";
 import { emojiOf, sitesOf, telling, withoutLinks, wordsOf } from "./words";
 
 /** After this much silence the next message starts a new conversation. */
-export const PAUSE = 8 * HOUR;
+const PAUSE = 8 * HOUR;
 /** The night runs from midnight to this hour. */
-export const NIGHT_END = 5;
+const NIGHT_END = 5;
 /** So many answers it takes before a median says anything. */
 const ENOUGH = 3;
 
 /** Whole days, both included, counted from 1 January 1970. */
 export type Days = { first: number; last: number };
 
-export type Person = {
+type Person = {
   /** The place in the whole chat, so that member 3 stays member 3 in every period. */
   id: number;
   name: string;
@@ -32,8 +32,8 @@ export type Person = {
   links: number;
 };
 
-export type Span = Days & { unit: "month" | "quarter" | "year" };
-export type WordOfSpan = Span & { word: string; messages: number };
+type Span = Days & { unit: "month" | "quarter" | "year" };
+type WordOfSpan = Span & { word: string; messages: number };
 
 export type Findings = Days & {
   total: number;
@@ -61,14 +61,15 @@ export type Findings = Days & {
   media: Record<MediaKind, number>;
   mediaTotal: number;
   links: { total: number; sites: [string, number][] };
-  words: { total: number; spans: WordOfSpan[] };
+  /** `top` are the words that stand in the most messages, however they are spread. */
+  words: { total: number; spans: WordOfSpan[]; top: [string, number][] };
   /** Median seconds until anybody answers, or -1. */
   reply: number;
   /** The day that shows best what has no single day of its own. */
   places: Places;
 };
 
-export type Places = {
+type Places = {
   /** Half of the first answers of the quickest person had been given by then. */
   first: number;
   /** The same for the conversations of whoever starts most of them. */
@@ -164,10 +165,17 @@ class WordCounter {
     for (const { place, word, messages } of found) {
       if (result[place] || used.has(word)) continue;
       used.add(word);
-      const capital = (this.capitals.get(word) ?? 0) > (this.all.get(word) ?? 0) * 0.7;
-      result[place] = { word: capital ? word[0].toUpperCase() + word.slice(1) : word, messages };
+      result[place] = { word: this.written(word), messages };
     }
     return result;
+  }
+  /** The words that stand in the most texts, and in more than one. */
+  common(size: number): [string, number][] {
+    return top(this.all, size).flatMap(([word, texts]) => (texts > 1 ? [[this.written(word), texts]] : []));
+  }
+  /** With a capital if it nearly always had one. */
+  private written(word: string): string {
+    return (this.capitals.get(word) ?? 0) > (this.all.get(word) ?? 0) * 0.7 ? word[0].toUpperCase() + word.slice(1) : word;
   }
 }
 
@@ -351,7 +359,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     media,
     mediaTotal,
     links: { total: links, sites: top(sites, 5) },
-    words: { total: words, spans: spans.flatMap((one, index) => (tellingWords[index] ? [{ ...one, ...tellingWords[index] }] : [])) },
+    words: { total: words, spans: spans.flatMap((one, index) => (tellingWords[index] ? [{ ...one, ...tellingWords[index] }] : [])), top: counter.common(12) },
     reply: median(allReplies),
     places,
   };

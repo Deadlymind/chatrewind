@@ -1,6 +1,7 @@
 "use client";
 import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { sideways, useFinger } from "@/deck/finger";
 import type { Shown } from "@/deck/Stage";
 import { t } from "@/i18n";
 import { paint } from "@/posters/palette";
@@ -12,6 +13,7 @@ const stay = 6;
 /** All posters one after the other, with nothing else on the screen. */
 export function Story({ posters, start, close }: { posters: readonly Shown[]; start: number; close: (last: number) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useFinger(dialog, sideways);
   /** Where a finger or the mouse was put down on the poster. On a key it is nowhere. */
   const down = useRef<number | undefined>(undefined);
   const bar = useRef<HTMLDivElement>(null);
