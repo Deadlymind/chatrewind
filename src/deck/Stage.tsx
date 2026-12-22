@@ -85,8 +85,9 @@ export function Stage({ winder, figures, look, posters, leaf, children }: Props)
     hand.current = undefined;
     if (!held?.moved) return;
     const way = event.clientX - held.x;
-    const by = way < -36 ? 1 : way > 36 ? -1 : undefined;
-    if (by && leaf && event.type !== "pointercancel") leaf(by);
+    // A finger that went on to scroll the page brings no other poster.
+    const by = event.type === "pointercancel" ? undefined : way < -36 ? 1 : way > 36 ? -1 : undefined;
+    if (by && leaf) leaf(by);
     else winder.wind((by && winder.beside(by, held.position)) ?? held.position);
   };
 

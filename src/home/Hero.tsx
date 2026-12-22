@@ -112,7 +112,7 @@ function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Fi
           {poster
             ? tracks[poster.track].means(figures)
             : count
-              ? plural(count, "One message. Wind on to the next good part.", "{number} messages. Wind on to the next good part.", { number: say.number(count) })
+              ? plural(count, "{number} message. Wind on to the next good part.", "{number} messages. Wind on to the next good part.", { number: say.number(count) })
               : t("Nobody wrote anything. That happens too.")}
         </p>
       </div>

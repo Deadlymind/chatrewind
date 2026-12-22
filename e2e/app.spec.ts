@@ -473,6 +473,15 @@ test.describe("the workspace", () => {
     await panel.getByLabel("Compare").selectOption("cut");
     await panel.getByLabel("The second part begins on").fill("2024-02-29");
     await expect(panel.locator("thead")).toContainText("29 February 2024");
+    // Typed digit by digit. On the way there are days without a chat, and new figures after each good one.
+    const begins = panel.getByLabel("The second part begins on");
+    await begins.focus();
+    await page.keyboard.type("12152023", { delay: 150 });
+    await expect(begins).toHaveValue("2023-12-15");
+    await expect(panel.locator("thead")).toContainText("15 December 2023");
+    await expect(begins).toBeFocused();
+    await begins.fill("2024-02-29");
+    await expect(panel.locator("thead")).toContainText("29 February 2024");
     await page.waitForTimeout(500);
     await shoot(page, "app-two-parts");
     await page.getByLabel("Period").selectOption("2024");
@@ -744,6 +753,21 @@ test.describe("on a phone", () => {
     await expect(format("Story")).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("a finger that scrolls the page leaves the tape where it is", async ({ page }) => {
+    await page.goto("/editor/?poster=hour");
+    await settle(page, 900);
+    await expect(current(page)).toHaveAttribute("data-track", "hour");
+    for (const part of [tape(page), page.locator(".stage")]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const box = await part.boundingBox();
+      if (!box) throw new Error("nothing to touch");
+      await swipe(page, [60, box.y + 100], [72, box.y - 160]);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
+      await page.waitForTimeout(700);
+      await expect(current(page)).toHaveAttribute("data-track", "hour");
+    }
+  });
+
   test("a finger moves the cut of the ring and scrolls beside it", async ({ page }) => {
     await page.goto("/");
     await settle(page, 1200);
@@ -803,7 +827,7 @@ test("a cut from the front page arrives in another language too", async ({ page 
 
 test("other sizes, themes and languages", async ({ page }) => {
   test.setTimeout(120_000);
-  for (const [width, height] of [[1024, 768], [768, 1024], [1280, 720], [1920, 1080], [360, 740]]) {
+  for (const [width, height] of [[1024, 768], [900, 700], [768, 1024], [1280, 720], [1920, 1080], [360, 740]]) {
     await page.setViewportSize({ width, height });
     for (const [route, name] of [["/", "home"], ["/editor/?poster=hour", "editor"]]) {
       await page.goto(route);

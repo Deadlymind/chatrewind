@@ -181,6 +181,11 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
     const hand = drag.current;
     drag.current = undefined;
     if (!hand) return;
+    // The finger went on to scroll the page: the tape stays where it was taken hold of.
+    if (event.type === "pointercancel") {
+      winder.wind(winder.settling(hand.position, 0.1));
+      return;
+    }
     const box = event.currentTarget.getBoundingClientRect();
     // A tap winds to the place that was tapped.
     if (!hand.moved) winder.wind(winder.settling(winder.position + (event.clientX - box.left - box.width / 2) / scale, 16 / scale / winder.grain));

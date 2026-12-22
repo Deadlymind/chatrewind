@@ -97,10 +97,12 @@ export function Studio({ english }: { english: Sample }) {
   const end = posters.find(({ track }) => track === "total")?.place ?? length - grain / 2;
   const winder = useWinder(length, places, end, grain);
   const focus = useFocus(winder);
-  const current = posters.find(({ place }) => Math.abs(place - focus) < 0.3 * grain);
-  const day = figures.first + Math.min(length - 1, Math.floor(focus));
   /** What was on the tape until now: the poster on show stays on show when it is spliced anew. */
   const laid = useRef(posters);
+  const under = laid.current.find(({ place }) => Math.abs(place - focus) < 0.3 * winder.grain)?.track;
+  // Known by its name first: with new figures its place is another one before the tape has moved there.
+  const current = posters.find(({ track }) => track === under) ?? posters.find(({ place }) => Math.abs(place - focus) < 0.3 * grain);
+  const day = figures.first + Math.min(length - 1, Math.floor(focus));
   /** A poster that will be on the tape in a moment. */
   const goal = useRef<TrackId | undefined>(undefined);
   const inside = useRef(chat?.contents);
@@ -291,7 +293,7 @@ export function Studio({ english }: { english: Sample }) {
 
   const chatGroup = t("Chat");
   const posterGroup = t("Posters");
-  const commands: Parameters<typeof useCommands>[0] = [
+  useCommands([
     { id: "open", title: t("Open a chat"), group: chatGroup, keys: "mod+o", run: intake.pick, also: "import file whatsapp telegram" },
     { id: "search", title: t("Search in the messages"), group: chatGroup, keys: "/", run: find },
     { id: "names", title: seen.names ? t("Cover the names") : t("Uncover the names"), group: chatGroup, run: () => see({ ...seen, names: !seen.names }) },
@@ -307,20 +309,7 @@ export function Studio({ english }: { english: Sample }) {
     { id: "cut", title: t("Cut the tape here"), group: posterGroup, run: () => cutHere(day), when: day > figures.first },
     { id: "undo", title: t("Undo"), group: posterGroup, keys: "mod+z", run: work.undo, when: work.canUndo },
     { id: "redo", title: t("Redo"), group: posterGroup, keys: ["mod+shift+z", "mod+y"], run: work.redo, when: work.canRedo },
-  ];
-  const newest = useRef(commands);
-  useEffect(() => {
-    newest.current = commands;
-  });
-  useCommands(
-    commands.map((command) =>
-      command.when === false && command.keys
-        ? // A key is worth knowing before there is something for it to do. It is listed, but not offered.
-          { ...command, id: `${command.id} later`, when: true, run: undefined }
-        : // The search for commands may hold an older version of this one, with the poster that was on show then.
-          { ...command, run: () => newest.current.find(({ id }) => id === command.id)?.run?.() },
-    ),
-  );
+  ]);
 
   const speak = useCallback((position: number) => describe(figures, posters, position), [figures, posters]);
   /** The first message worth reading for a poster. */

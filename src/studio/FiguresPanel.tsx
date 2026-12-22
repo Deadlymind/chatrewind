@@ -1,6 +1,6 @@
 "use client";
 import { BookOpenText, Scissors, UserPen } from "lucide-react";
-import { type CSSProperties, Fragment } from "react";
+import { type CSSProperties, Fragment, useState } from "react";
 import type { Contents } from "@/engine/protocol";
 import { DAY } from "@/engine/clock";
 import { plural, t } from "@/i18n";
@@ -41,7 +41,7 @@ export function FiguresPanel({ figures, contents, look, track, day, colours, com
     return (
       <section className="figures" aria-label={t("Figures")}>
         <h2>{count ? t("An ordinary day") : t("A quiet day")}</h2>
-        <p>{count ? plural(count, "One message was written on {date}.", "{number} messages were written on {date}.", { number: say.number(count), date: say.date(day, true) }) : t("Nobody wrote anything on {date}.", { date: say.date(day, true) })}</p>
+        <p>{count ? plural(count, "{number} message was written on {date}.", "{number} messages were written on {date}.", { number: say.number(count), date: say.date(day, true) }) : t("Nobody wrote anything on {date}.", { date: say.date(day, true) })}</p>
         <div className="figures-keys">
           <button type="button" className="key slim" onClick={read} disabled={!count}>
             <BookOpenText size={18} aria-hidden="true" />
@@ -96,6 +96,25 @@ export function FiguresPanel({ figures, contents, look, track, day, colours, com
 
 const isoDay = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
 
+/** The day of the cut. Typed digit by digit it passes days outside of the chat: they stand until the field is left, and cut nothing. */
+function DayField({ day, first, last, change }: { day: number; first: number; last: number; change: (day: number) => void }) {
+  const [typed, setTyped] = useState<string>();
+  return (
+    <input
+      type="date"
+      value={typed ?? isoDay(day)}
+      min={isoDay(first)}
+      max={isoDay(last)}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        const next = Math.floor(event.target.valueAsNumber / DAY);
+        if (next >= first && next <= last) change(next);
+      }}
+      onBlur={() => setTyped(undefined)}
+    />
+  );
+}
+
 /** Two halves, two years, or before and after a day. */
 function Comparison({ figures, contents, look, compare, setCompare }: Pick<Props, "figures" | "contents" | "look" | "compare" | "setCompare" | "day" | "cutHere">) {
   const years = lastYears(contents);
@@ -136,16 +155,7 @@ function Comparison({ figures, contents, look, compare, setCompare }: Pick<Props
         {compare.kind === "cut" ? (
           <label>
             <span>The second part begins on</span>
-            <input
-              type="date"
-              value={isoDay(compare.day)}
-              min={isoDay(figures.first + 1)}
-              max={isoDay(figures.last)}
-              onChange={(event) => {
-                const day = Math.floor(event.target.valueAsNumber / DAY);
-                if (day > figures.first && day <= figures.last) setCompare({ kind: "cut", day });
-              }}
-            />
+            <DayField day={compare.day} first={figures.first + 1} last={figures.last} change={(day) => setCompare({ kind: "cut", day })} />
           </label>
         ) : null}
         {compare.kind === "years"
