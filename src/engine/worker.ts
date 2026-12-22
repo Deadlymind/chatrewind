@@ -11,6 +11,6 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
     const work = desk[name as Name] as (ask: unknown, progress: (done: number) => void) => unknown;
     reply({ id, done: await work(ask, (progress) => reply({ id, progress })) });
   } catch (error) {
-    reply({ id, failed: error instanceof ReadError ? { text: error.text, values: error.values } : { text: "" } });
+    reply({ id, failed: error instanceof ReadError ? { text: error.text, columns: error.columns } : { text: "" } });
   }
 };

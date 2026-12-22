@@ -43,20 +43,18 @@ export type Message = { at: number; who: number; text: string; kind: Kind };
 /** People are numbered by how much they wrote: 0 wrote the most. */
 export type Chat = Omit<Reading, "entries"> & { people: string[]; messages: Message[] };
 
-/** A stretch of the chat, from the first moment in it to the first moment after it. */
-export type Range = { from: number; to: number };
-
 /** Marks a text that is looked up in the visitor's language where it is shown, not where it is written. */
 export const label = (text: string): string => text;
 
 /** A problem that is worth telling: `text` is looked up in the visitor's language. */
 export class ReadError extends Error {
   readonly text: string;
-  readonly values?: Record<string, string | number>;
-  constructor(text: string, values?: Record<string, string | number>) {
+  /** The table that could not be read by itself, for asking which column is which. */
+  readonly columns?: Columns;
+  constructor(text: string, columns?: Columns) {
     super(text);
     this.name = "ReadError";
     this.text = text;
-    this.values = values;
+    this.columns = columns;
   }
 }

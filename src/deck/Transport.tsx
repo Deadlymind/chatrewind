@@ -10,7 +10,7 @@ export function Transport({ winder }: { winder: Winder }) {
   useDay(winder);
   const [before, after] = [winder.beside(-1), winder.beside(1)];
   return (
-    <div className="transport" role="group" aria-label={t("Tape")}>
+    <fieldset className="transport" aria-label={t("Tape")}>
       <button type="button" className="key" aria-label={t("Previous good part")} disabled={before === undefined} onClick={() => before !== undefined && winder.wind(before)}>
         <Rewind size={22} fill="currentColor" aria-hidden="true" />
       </button>
@@ -20,6 +20,6 @@ export function Transport({ winder }: { winder: Winder }) {
       <button type="button" className="key" aria-label={t("Next good part")} disabled={after === undefined} onClick={() => after !== undefined && winder.wind(after)}>
         <FastForward size={22} fill="currentColor" aria-hidden="true" />
       </button>
-    </div>
+    </fieldset>
   );
 }

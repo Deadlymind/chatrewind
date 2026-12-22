@@ -1,7 +1,7 @@
 // What the page can ask the worker. The worker keeps the chat; the page only gets figures and
 // the few messages it shows.
 import type { Choice } from "./telegram";
-import type { Days, Findings, Part } from "./findings";
+import type { Days, Findings, Part, Sides } from "./findings";
 import type { Found, Hit } from "./search";
 import type { Columns, ColumnRole, DayOrder, Order, Source } from "./types";
 
@@ -21,12 +21,13 @@ export type Contents = Days & {
 
 export type Asks = {
   open: { ask: { files: File[]; order: Order; columns?: ColumnRole[]; pick?: number }; answer: Contents | { choices: Choice[] } };
-  /** `parts` is a stretch, not necessarily the same one, and the day at which it is cut in two. */
-  measure: { ask: { days: Days; parts?: { days: Days; cut: number } }; answer: Findings & { parts?: [Part, Part] } };
-  divide: { ask: { days: Days; cut: number }; answer: [Part, Part] };
+  /** `sides` are two stretches to compare, which may lie outside of `days`. */
+  measure: { ask: { days: Days; sides?: Sides }; answer: Findings & { parts?: [Part, Part] } };
+  compare: { ask: { sides: Sides }; answer: [Part, Part] };
   search: { ask: { query: string; days: Days; who?: number }; answer: Found };
-  around: { ask: { index: number }; answer: Hit[] };
+  read: { ask: { from: number; count: number }; answer: Hit[] };
+  placeAt: { ask: { at: number }; answer: number };
 };
 export type Name = keyof Asks;
 export type Ask = { [K in Name]: { id: number; name: K; ask: Asks[K]["ask"] } }[Name];
-export type Answer = { id: number; done: unknown } | { id: number; failed: { text: string; values?: Record<string, string | number> } } | { id: number; progress: number };
+export type Answer = { id: number; done: unknown } | { id: number; failed: { text: string; columns?: Columns } } | { id: number; progress: number };

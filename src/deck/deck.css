@@ -2,7 +2,7 @@
 .window {
   --reel: 1;
   position: relative;
-  height: 156px;
+  height: 148px;
   overflow: hidden;
   background: var(--window);
   cursor: grab;
@@ -18,11 +18,11 @@
   outline: 4px solid var(--butter);
   outline-offset: -4px;
 }
+/* Below the tape a line is left for the date. */
 .strip {
   position: absolute;
-  top: 50%;
+  top: 5px;
   left: 50%;
-  margin-top: -56px;
   max-width: none;
   overflow: visible;
   will-change: transform;
@@ -77,13 +77,25 @@
 }
 .playhead {
   position: absolute;
-  inset-block: 0;
+  inset-block: 0 28px;
   left: 50%;
   width: 4px;
   margin-left: -2px;
   background: var(--tomato);
   box-shadow: 0 0 0 1.5px var(--window);
   pointer-events: none;
+}
+.playhead b {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding-top: 2px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+  translate: -50%;
 }
 .playhead::before {
   content: "";
@@ -100,7 +112,6 @@
 @media (max-width: 760px) {
   .window {
     --reel: 0.56;
-    height: 120px;
   }
   .reel.left {
     left: -118px;
@@ -108,6 +119,33 @@
   .reel.right {
     right: -118px;
   }
+}
+
+/* The posters come out of the slot above the window. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rise {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  will-change: transform;
+}
+.rise.other {
+  transform: translateY(103%);
+  visibility: hidden;
+  transition:
+    transform 0.24s ease-out,
+    visibility 0s 0.24s;
+}
+.rise.other[data-up] {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.24s ease-out;
 }
 
 /* The tape counter: three wheels with the digits 0 to 9, moved from the outside. */
@@ -148,6 +186,9 @@
 .transport {
   display: inline-flex;
   gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
 }
 .transport .key {
   width: 58px;

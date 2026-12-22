@@ -1,6 +1,7 @@
 // The movement of the tape. Positions are days from the beginning of the tape; the middle of a
-// day is its number and a half. One object, one clock, no library: a drag, a throw, a wind to a
-// place and playback all change the same position, and any of them can interrupt the others.
+// day is its number and a half. The grain is the smallest step: a day, or less on a short tape.
+// One object, one clock, no library: a drag, a throw, a wind to a place and playback all change the
+// same position, and any of them can interrupt the others.
 
 export type Mode = "still" | "held" | "glide" | "wind" | "play";
 
@@ -20,6 +21,12 @@ export class Winder {
   mode: Mode = "still";
   length: number;
   stops: readonly number[];
+  grain: number;
+  /**
+   * What the rest of the page talks about: the place the tape is running to, or the last good part
+   * that came by under the hand, or whatever is under the playhead when it stands.
+   */
+  focus: number;
   /** For people who asked for less motion: the tape jumps instead of running. */
   calm = false;
   private speed = 0;
@@ -33,14 +40,17 @@ export class Winder {
   private readonly watchers = new Set<(position: number) => void>();
   private readonly listeners = new Set<() => void>();
 
-  constructor(length: number, stops: readonly number[], position: number) {
+  constructor(length: number, stops: readonly number[], position: number, grain = 1) {
     this.length = length;
     this.stops = stops;
+    this.grain = grain;
     this.position = this.within(position);
+    this.focus = this.position;
   }
 
   private within(value: number): number {
-    return clamp(value, 0.5, Math.max(0.5, this.length - 0.5));
+    const edge = this.grain / 2;
+    return clamp(value, edge, Math.max(edge, this.length - edge));
   }
 
   /** Called with every new position. Returns a function that ends it. */
@@ -62,13 +72,17 @@ export class Winder {
   }
 
   private show(): void {
+    if (this.mode === "still") this.focus = this.position;
+    else if (this.mode === "wind" || this.mode === "glide") this.focus = this.target;
+    else this.focus = this.near(this.position, 1.2) ?? this.focus;
     for (const fn of this.watchers) fn(this.position);
   }
 
   /** Another tape is put in. */
-  load(length: number, stops: readonly number[], position?: number): void {
+  load(length: number, stops: readonly number[], position?: number, grain = 1): void {
     this.length = length;
     this.stops = stops;
+    this.grain = grain;
     if (position !== undefined) {
       this.become("still");
       this.position = position;
@@ -77,16 +91,16 @@ export class Winder {
     this.show();
   }
 
-  /** The good part that is at most so many days away. */
-  near(position: number, reach: number): number | undefined {
+  /** The good part that is at most so many steps away. */
+  near(position: number, reach: number, stops = this.stops): number | undefined {
     let best: number | undefined;
-    for (const stop of this.stops) if (Math.abs(stop - position) <= reach && (best === undefined || Math.abs(stop - position) < Math.abs(best - position))) best = stop;
+    for (const stop of stops) if (Math.abs(stop - position) <= reach * this.grain && (best === undefined || Math.abs(stop - position) < Math.abs(best - position))) best = stop;
     return best;
   }
 
-  /** Where the tape would come to rest: at a good part if there is one close by, else in the middle of a day. */
+  /** Where the tape would come to rest: at a good part if there is one close by, else in the middle of a step. */
   settling(position: number, reach = 4): number {
-    return this.near(position, reach) ?? this.within(Math.floor(clamp(position, 0, this.length - 0.001)) + 0.5);
+    return this.near(position, reach) ?? this.within((Math.floor(clamp(position, 0, this.length) / this.grain) + 0.5) * this.grain);
   }
 
   hold(): void {
@@ -103,8 +117,13 @@ export class Winder {
   /** Lets go with this speed, in days per second. */
   release(speed: number): void {
     const end = this.within(this.position + speed * carry);
-    this.target = this.settling(end, Math.max(4, Math.abs(speed) * 0.05));
-    if (this.calm) return this.jump(this.target);
+    // The harder the throw, the farther a good part reaches out for the tape, but never against the throw.
+    const ahead = this.stops.filter((stop) => (stop - this.position) * speed > 0);
+    this.target = this.near(end, (Math.abs(speed) * 0.05) / this.grain, ahead) ?? this.settling(end);
+    if (this.calm) {
+      this.jump(this.target);
+      return;
+    }
     this.speed = speed;
     this.become("glide");
     this.run();
@@ -118,8 +137,11 @@ export class Winder {
 
   wind(position: number, duration?: number): void {
     this.target = this.within(position);
-    const way = Math.abs(this.target - this.position);
-    if (this.calm || way < 0.01) return this.jump(this.target);
+    const way = Math.abs(this.target - this.position) / this.grain;
+    if (this.calm || way < 0.01) {
+      this.jump(this.target);
+      return;
+    }
     this.from = this.position;
     this.time = 0;
     this.duration = duration ?? clamp(0.3 + Math.sqrt(way) * 0.055, 0.35, 1.3);
@@ -127,16 +149,17 @@ export class Winder {
     this.run();
   }
 
-  /** The next good part in this direction, seen from here. */
-  beside(direction: 1 | -1): number | undefined {
-    const here = this.mode === "wind" || this.mode === "glide" ? this.target : this.position;
-    const list = this.stops.filter((stop) => (direction > 0 ? stop > here + 0.3 : stop < here - 0.3));
+  /** The next good part in this direction, seen from here or from another place. */
+  beside(direction: 1 | -1, from?: number): number | undefined {
+    const here = from ?? (this.mode === "wind" || this.mode === "glide" ? this.target : this.position);
+    const aside = 0.3 * this.grain;
+    const list = this.stops.filter((stop) => (direction > 0 ? stop > here + aside : stop < here - aside));
     return direction > 0 ? list[0] : list[list.length - 1];
   }
 
   play(): void {
     // At the end of the tape it starts again from the beginning.
-    if (this.position > this.length - 1) this.position = 0.5;
+    if (this.position > this.length - this.grain) this.position = this.grain / 2;
     this.waiting = this.near(this.position, 0.3) === undefined ? 0 : rest * 0.35;
     this.become("play");
     this.run();
@@ -159,7 +182,7 @@ export class Winder {
       const fade = Math.exp(-pull * seconds);
       this.position = this.target + (away + push * seconds) * fade;
       this.speed = (this.speed - pull * push * seconds) * fade;
-      if (Math.abs(this.position - this.target) < 0.004 && Math.abs(this.speed) < 0.08) {
+      if (Math.abs(this.position - this.target) < 0.004 * this.grain && Math.abs(this.speed) < 0.08 * this.grain) {
         this.position = this.target;
         this.become("still");
       }
@@ -172,8 +195,8 @@ export class Winder {
     } else if (this.mode === "play") {
       if (this.waiting > 0) this.waiting -= seconds;
       else {
-        const way = pace * Math.max(1, this.length / 365) * seconds;
-        const next = this.stops.find((stop) => stop > this.position + 0.001);
+        const way = pace * Math.max(this.grain, this.length / 365) * seconds;
+        const next = this.stops.find((stop) => stop > this.position + 0.001 * this.grain);
         if (this.calm && next !== undefined) {
           this.position = next;
           this.waiting = rest;
@@ -181,8 +204,8 @@ export class Winder {
           this.position = next;
           this.waiting = rest;
         } else this.position += way;
-        if (next === undefined && (this.calm || this.position >= this.length - 0.5)) {
-          this.position = this.length - 0.5;
+        if (next === undefined && (this.calm || this.position >= this.length - this.grain / 2)) {
+          this.position = this.length - this.grain / 2;
           this.become("still");
         }
       }

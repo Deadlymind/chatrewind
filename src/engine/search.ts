@@ -64,6 +64,20 @@ export function search(chat: Chat, query: string, days: Days, who?: number, most
   return found;
 }
 
-/** The messages before and after one of them. */
-export const around = (chat: Chat, index: number, count = 4): Hit[] =>
-  chat.messages.slice(Math.max(0, index - count), index + count + 1).map((message, offset) => ({ ...message, index: Math.max(0, index - count) + offset, marks: [] }));
+/** So many messages from one on. */
+export function read(chat: Chat, from: number, count: number): Hit[] {
+  const start = Math.max(0, from);
+  return chat.messages.slice(start, start + count).map((message, offset) => ({ ...message, index: start + offset, marks: [] }));
+}
+
+/** The first message at or after a moment. */
+export function placeAt(chat: Chat, at: number): number {
+  let low = 0;
+  let high = chat.messages.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (chat.messages[middle].at < at) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}

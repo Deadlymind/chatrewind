@@ -18,19 +18,55 @@ function lettersOf(): Letters {
     return { family: style.fontFamily, weight: Number(style.fontWeight) || 400 };
   };
   const letters = { figure: read("figure"), display: read("display"), text: read("text"), emoji: read("emoji") };
-  letters.figure.weight = 400;
   probe.remove();
   return letters;
 }
 
-const fontOf = (letters: Letters, face: Face, size: number, weight: number) => `${face === "text" ? weight : letters[face].weight} ${size}px ${letters[face].family}`;
+const fontOf = (letters: Letters, face: Face, size: number, weight: number, family = letters[face].family) => `${face === "text" ? weight : face === "figure" ? 400 : letters[face].weight} ${size}px ${family}`;
+
+/**
+ * Waits for the pieces of the fonts that a text needs. Every font of the list is asked for by
+ * itself: a stand-in that is not on this device would otherwise end the waiting for all of them.
+ */
+const loadLetters = (letters: Letters, face: Face, weight: number, text: string): Promise<unknown> =>
+  Promise.allSettled(letters[face].family.split(",").map((family) => document.fonts.load(fontOf(letters, face, 64, weight, family.trim()), text)));
+
+let version = 0;
+const listeners = new Set<() => void>();
+/** Counts up when a font has arrived that a layout was waiting for. */
+export const lettersVersion = {
+  watch: (fn: () => void): (() => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  now: () => version,
+};
 
 /** Lets the layout ask a canvas about letters that are not in its tables. */
 export function askRealLetters(): void {
   const context = document.createElement("canvas").getContext("2d");
   if (!context) return;
   const letters = lettersOf();
+  const asked = new Set<string>();
+  const waiting = new Map<string, { face: Face; weight: number; text: string }>();
+  const load = async () => {
+    const list = [...waiting.values()];
+    waiting.clear();
+    const before = document.fonts.size;
+    const loaded = [...document.fonts].filter((font) => font.status === "loaded").length;
+    await Promise.all(list.map(({ face, weight, text }) => loadLetters(letters, face, weight, text)));
+    // Only when something new came in were the first answers wrong.
+    if (document.fonts.size === before && [...document.fonts].filter((font) => font.status === "loaded").length === loaded) return;
+    version += 1;
+    for (const listener of listeners) listener();
+  };
   setRuler((text, face, weight) => {
+    const key = `${face} ${weight} ${text}`;
+    if (!asked.has(key)) {
+      asked.add(key);
+      if (!waiting.size) setTimeout(load, 0);
+      waiting.set(key, { face, weight, text });
+    }
     context.font = fontOf(letters, face, 100, weight);
     return context.measureText(text).width / 100;
   });
@@ -38,9 +74,14 @@ export function askRealLetters(): void {
 
 export async function paintPoster(scene: Scene): Promise<Blob> {
   const letters = lettersOf();
-  const texts = scene.shapes.filter((shape) => shape.s === "text");
-  // A canvas does not wait for a font: every slice that this poster needs has to be there first.
-  await Promise.all([...new Set(texts.map((shape) => fontOf(letters, shape.face, 64, shape.weight)))].map((font) => document.fonts.load(font, texts.map((shape) => shape.text).join("")).catch(() => [])));
+  const needed = new Map<string, { face: Face; weight: number; text: string }>();
+  for (const shape of scene.shapes) {
+    if (shape.s !== "text") continue;
+    const key = `${shape.face} ${shape.weight}`;
+    needed.set(key, { face: shape.face, weight: shape.weight, text: (needed.get(key)?.text ?? "") + shape.text });
+  }
+  // A canvas does not wait for a font: every piece that this poster needs has to be there first.
+  await Promise.all([...needed.values()].map(({ face, weight, text }) => loadLetters(letters, face, weight, text)));
   const canvas = document.createElement("canvas");
   canvas.width = scene.width;
   canvas.height = scene.height;
@@ -76,6 +117,7 @@ export async function paintPoster(scene: Scene): Promise<Blob> {
       if (shape.turn) context.rotate((shape.turn * Math.PI) / 180);
       context.fillStyle = shape.fill;
       context.font = fontOf(letters, shape.face, shape.size, shape.weight);
+      context.fontKerning = shape.face === "figure" ? "none" : "auto";
       context.textAlign = shape.anchor === "middle" ? "center" : shape.anchor;
       context.fillText(shape.text, 0, 0);
       context.restore();

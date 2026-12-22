@@ -17,7 +17,7 @@ export class Reader {
       if ("progress" in data) return asked.progress?.(data.progress);
       this.waiting.delete(data.id);
       if ("done" in data) asked.resolve(data.done as never);
-      else asked.reject(new ReadError(data.failed.text || label("The chat could not be read. Try a smaller part of it."), data.failed.values));
+      else asked.reject(new ReadError(data.failed.text || label("The chat could not be read. Try a smaller part of it."), data.failed.columns));
     };
     // A worker that cannot start or runs out of memory answers nobody.
     worker.onerror = () => {

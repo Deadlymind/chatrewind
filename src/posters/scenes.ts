@@ -68,7 +68,7 @@ function foot(sheet: Sheet, figures: Figures, look: Look, scheme: Scheme, mark?:
   const top = sheet.height - height;
   sheet.rect(0, top, 1080, height, scheme.tape);
   const sign = look.signed ? 236 : 0;
-  const bars = bundle(figures.perDay, 122);
+  const bars = bundle(figures.bars.counts, 122);
   const most = Math.max(1, ...bars);
   const from = edge;
   const room = 1080 - 2 * edge - sign;
@@ -99,7 +99,7 @@ const total: Draw = (sheet, figures, look, scheme) => {
   const days = figures.perDay.length;
   y = sheet.lines(look.dates ? t("{first} to {last}", { first: say.date(figures.first, true), last: say.date(figures.last, true) }) : plural(days, "in {number} day", "in {number} days", { number: say.number(days) }), edge, y - 26, inner, 2, { size: 40, fill: scheme.note });
   // One ray for each day, from the first at the left to the last at the right.
-  const rays = bundle(figures.perDay, 366);
+  const rays = bundle(figures.bars.counts, 366);
   // Measured against a loud day, not the loudest: one wild Sunday must not flatten the year.
   const loud = Math.max(1, [...rays].sort((a, b) => a - b)[Math.floor(rays.length * 0.95)]);
   const hub = 150;
@@ -227,7 +227,7 @@ const streak: Draw = (sheet, figures, look, scheme) => {
   sheet.disc(cx, cy, hub - 6, scheme.spot);
   days.forEach((count, index) => {
     const sunday = single && weekdayOf(run.first + index) === 6;
-    sheet.ring(cx, cy, hub + (index + 0.5) * pitch, pitch * (sunday ? 0.95 : 0.3 + 0.45 * Math.sqrt(count / most)), sunday ? scheme.calm : scheme.loud);
+    sheet.ring(cx, cy, hub + (index + 0.5) * pitch, pitch * (sunday ? 0.95 : 0.2 + 0.35 * Math.sqrt(count / most)), sunday ? scheme.calm : scheme.loud);
   });
   if (hub + pitch * days.length < radius * 0.9) sheet.ring(cx, cy, radius - 4, 6, scheme.loud);
   const text = say.number(run.days);
@@ -548,7 +548,8 @@ const versus: Draw = (sheet, figures, look) => {
   const { top: margin } = place(sheet);
   // The line between the two stands where their shares of all messages meet.
   const middle = sheet.height * Math.min(0.56, Math.max(0.44, parts[0].total / sum));
-  const most = Math.max(1, [...figures.perDay].sort((a, b) => a - b)[Math.floor(figures.perDay.length * 0.97)]);
+  const every = [...parts[0].days, ...parts[1].days].sort((a, b) => a - b);
+  const most = Math.max(1, every[Math.floor(every.length * 0.97)]);
   const fields = [
     { part: parts[0], top: 0, bottom: middle, ground: paint.tomato, ink: paint.white, note: schemes.tomato.note, bars: paint.butter },
     { part: parts[1], top: middle, bottom: sheet.height, ground: paint.sky, ink: paint.navy, note: paint.navy, bars: paint.navy },
@@ -557,8 +558,8 @@ const versus: Draw = (sheet, figures, look) => {
   fields.forEach(({ part, top, bottom, ground, ink, note, bars }, index) => {
     sheet.rect(0, top, 1080, bottom - top, ground);
     // The days of both parts, back to back.
-    const days = bundle(figures.perDay.slice(part.first - figures.first, part.last - figures.first + 1), 120);
-    const loud = most * Math.max(1, (part.last - part.first + 1) / 120);
+    const days = bundle(part.days, 120);
+    const loud = most * Math.max(1, part.days.length / 120);
     const step = 1080 / days.length;
     sheet.boxes(
       days.map((count, at) => {
@@ -569,8 +570,7 @@ const versus: Draw = (sheet, figures, look) => {
     );
     const start = index ? top + tall + 44 : margin;
     const end = index ? sheet.height - margin * 0.8 : bottom - tall - 40;
-    const years = say.yearOf(part.first) !== say.yearOf(figures.first) || say.yearOf(figures.first) !== say.yearOf(figures.last);
-    const title = look.dates ? t("{first} to {last}", { first: say.date(part.first, years), last: say.date(part.last, years) }) : index ? t("The second part") : t("The first part");
+    const title = look.dates ? say.stretch(part, say.yearOf(parts[0].first) !== say.yearOf(parts[1].last)) : index ? t("The second part") : t("The first part");
     const y = sheet.lines(title, edge, start + 36, inner, 1, { size: 52, face: "display", fill: ink }, 1.1) - 40;
     const facts = [
       t("{number} a day", { number: say.number(part.perDay, part.perDay >= 10 ? 0 : 1) }),
@@ -615,13 +615,20 @@ export function draw(track: TrackId, figures: Figures, look: Look, colour: Schem
   return sheet.done();
 }
 
+const textsOf = (scenes: readonly Scene[]): string => scenes.flatMap((scene) => scene.shapes.flatMap((shape) => (shape.s === "text" ? [shape.text] : []))).join("\n");
+
 /**
- * Looks through everything that is written on some posters for names and words of the chat.
- * This is a check of the finished drawing, not of the switches that led to it.
+ * Looks through everything that is written on some posters for names and words of the chat. This is
+ * a check of the finished drawing, not of the switches that led to it. The same posters with
+ * everything covered are the measure: "May" on them is a month and not a person.
  */
-export function readable(scenes: readonly Scene[], figures: Figures): { names: number; words: number } {
-  const texts = scenes.flatMap((scene) => scene.shapes.flatMap((shape) => (shape.s === "text" ? [shape.text] : [])));
-  const all = `\n${texts.join("\n")}\n`;
-  const stands = (word: string) => new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(all);
+export function readable(scenes: readonly Scene[], covered: readonly Scene[], figures: Figures): { names: number; words: number } {
+  const [all, plain] = [textsOf(scenes), textsOf(covered)];
+  const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
+  const stands = (word: string) => {
+    if (!all.includes(word)) return false;
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu");
+    return count(all, pattern) > count(plain, pattern);
+  };
   return { names: figures.people.filter((person) => stands(person.name)).length, words: figures.words.spans.filter((span) => stands(span.word)).length };
 }

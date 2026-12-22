@@ -90,6 +90,12 @@ export function guessColumns(rows: string[][]): { roles: ColumnRole[]; header: b
   return { roles, header };
 }
 
+/** What is known about the columns, to show it to somebody who knows better. */
+export function columnsOf(rows: string[][], roles?: ColumnRole[]): Columns {
+  const guess = guessColumns(rows);
+  return { roles: roles ?? guess.roles, header: guess.header ? rows[0] : [], sample: rows.slice(guess.header ? 1 : 0, 6) };
+}
+
 export function readTable(rows: string[][], order: Order, chosen?: ColumnRole[]): Omit<Reading, "title"> | undefined {
   if (rows.length < 2) return undefined;
   const guess = guessColumns(rows);

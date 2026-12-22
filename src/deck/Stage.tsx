@@ -1,9 +1,10 @@
 "use client";
-import { type CSSProperties, type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import type { Scene } from "@/posters/sheet";
 import { Poster } from "@/posters/Poster";
 import * as say from "@/posters/say";
 import { drawDay, type Figures, type Look, type TrackId } from "@/posters/scenes";
+import { scaleOf } from "./TapeWindow";
 import { useDay, useMode, useStop } from "./useWinder";
 import type { Winder } from "./winder";
 
@@ -11,22 +12,34 @@ import type { Winder } from "./winder";
 export type Shown = { track: TrackId; place: number; title: string; says: string; scene: Scene };
 
 /** How far a poster stands out of the tape: 1 at its place, 0 half-way to the next one. */
-export function riseOf(position: number, place: number, before: number | undefined, after: number | undefined): number {
+export function riseOf(position: number, place: number, before: number | undefined, after: number | undefined, grain = 1): number {
   const away = position - place;
   const beside = away < 0 ? before : after;
-  const reach = Math.min(9, beside === undefined ? 9 : Math.abs(beside - place) / 2);
+  const reach = Math.min(9 * grain, beside === undefined ? 9 * grain : Math.abs(beside - place) / 2);
   const left = Math.min(1, Math.max(0, 1.32 - (1.32 * Math.abs(away)) / reach));
   return 1 - (1 - left) ** 3;
 }
 
-const down: CSSProperties = { transform: "translateY(103%)", visibility: "hidden" };
+const lowered: CSSProperties = { transform: "translateY(103%)", visibility: "hidden" };
+
+type Props = {
+  winder: Winder;
+  figures: Figures;
+  look: Look;
+  posters: readonly Shown[];
+  /** What a swipe across the poster does. Without it the tape goes to the good part beside this one. */
+  leaf?: (by: 1 | -1) => void;
+  children?: ReactNode;
+};
 
 /**
  * The posters come out of the slot above the tape window. Which one, and how far, follows from the
  * position of the tape alone. The first is in the markup; the others are added when there is time.
  */
-export function Stage({ winder, figures, look, posters, children }: { winder: Winder; figures: Figures; look: Look; posters: readonly Shown[]; children?: ReactNode }) {
+export function Stage({ winder, figures, look, posters, leaf, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const hand = useRef<{ x: number; position: number; moved: boolean } | undefined>(undefined);
+  const scale = scaleOf(figures.perDay.length, figures.bars.size).day;
   const [start] = useState(winder.position);
   const [all, setAll] = useState(false);
   useEffect(() => {
@@ -39,7 +52,7 @@ export function Stage({ winder, figures, look, posters, children }: { winder: Wi
     const list = [...element.querySelectorAll<HTMLElement>("[data-place]")].map((poster) => ({ poster, place: Number(poster.dataset.place) }));
     const show = (position: number) => {
       list.forEach(({ poster, place }, index) => {
-        const up = riseOf(position, place, list[index - 1]?.place, list[index + 1]?.place);
+        const up = riseOf(position, place, list[index - 1]?.place, list[index + 1]?.place, winder.grain);
         poster.style.transform = `translateY(${((1 - up) * 103).toFixed(2)}%)`;
         poster.style.visibility = up > 0.001 ? "visible" : "hidden";
       });
@@ -48,11 +61,37 @@ export function Stage({ winder, figures, look, posters, children }: { winder: Wi
     return winder.watch(show);
   }, [winder, posters, all]);
 
+  // A poster can be pushed aside like the tape. Letting go brings the next one.
+  const down = (event: PointerEvent) => {
+    if (!event.button && event.target instanceof Element && event.target.closest(".rise")) hand.current = { x: event.clientX, position: winder.position, moved: false };
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const held = hand.current;
+    if (!held) return;
+    const way = event.clientX - held.x;
+    if (!held.moved) {
+      if (Math.abs(way) < 8) return;
+      held.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      winder.hold();
+    }
+    winder.drag(held.position - way / scale);
+  };
+  const up = (event: PointerEvent) => {
+    const held = hand.current;
+    hand.current = undefined;
+    if (!held?.moved) return;
+    const way = event.clientX - held.x;
+    const by = way < -36 ? 1 : way > 36 ? -1 : undefined;
+    if (by && leaf && event.type !== "pointercancel") leaf(by);
+    else winder.wind((by && winder.beside(by, held.position)) ?? held.position);
+  };
+
   return (
-    <div className="stage" ref={box}>
+    <div className="stage" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {posters.map(({ track, place, title, says, scene }) =>
         all || place === start ? (
-          <div key={track} className="rise" data-place={place} data-track={track} style={place === start ? undefined : down}>
+          <div key={track} className="rise" data-place={place} data-track={track} style={place === start ? undefined : lowered}>
             <Poster scene={scene} label={`${title}: ${says}`} />
           </div>
         ) : null,

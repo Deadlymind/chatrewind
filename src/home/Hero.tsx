@@ -21,15 +21,14 @@ import "./hero.css";
 /** What the club's year has to show. The two parts have a section of their own further down. */
 const wanted: TrackId[] = ["week", "night", "emoji", "silence", "first", "starter", "hour", "words", "day", "streak", "total"];
 
-export function Hero({ figures, language, pick }: { figures: Figures; language: string; pick: () => void }) {
+export function Hero({ figures, letters, pick }: { figures: Figures; letters: string; pick: () => void }) {
   const right = rtl();
   const { look, posters, splices, places } = useMemo(() => {
     const look: Look = { format: "portrait", names: true, words: true, dates: true, nicknames: {}, signed: true, rtl: right };
     const posters = showPosters(figures, look, stopsOf(figures, look, wanted, 44 / scaleOf(figures.perDay.length).day));
     return { look, posters, splices: splicesOf(posters), places: posters.map(({ place }) => place) };
-    // The texts on the posters change with the language.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: see above
-  }, [figures, right, language]);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: another language or a late font changes the lines on the posters
+  }, [figures, right, letters]);
   const last = places[places.length - 1];
   const winder = useWinder(figures.perDay.length, places, last);
   useEffect(() => {
@@ -62,7 +61,8 @@ export function Hero({ figures, language, pick }: { figures: Figures; language: 
             href="/editor/"
             onClick={(event) => {
               // The workspace begins where the tape stands now.
-              event.currentTarget.href = `/editor/?day=${Math.floor(winder.position) + 1}`;
+              const poster = posters.find(({ place }) => place === winder.focus);
+              event.currentTarget.href = poster ? `/editor/?poster=${poster.track}` : `/editor/?day=${Math.floor(winder.focus) + 1}`;
             }}
           >
             Try it with this hiking club
@@ -72,7 +72,7 @@ export function Hero({ figures, language, pick }: { figures: Figures; language: 
       </div>
       <Stage winder={winder} figures={figures} look={look} posters={posters} />
       <Panel winder={winder} figures={figures} posters={posters} look={look} />
-      <TapeWindow winder={winder} first={figures.first} perDay={figures.perDay} splices={splices} describe={speak} />
+      <TapeWindow winder={winder} first={figures.first} days={figures.perDay.length} bars={figures.bars} splices={splices} describe={speak} />
     </section>
   );
 }
@@ -96,27 +96,24 @@ function Panel({ winder, figures, look, posters }: { winder: Winder; figures: Fi
   };
   return (
     <div className="hero-panel">
-      <div className="hero-place">
+      <div className="hero-deck">
         <Counter winder={winder} />
-        <p className="hero-date" data-user-content="">
-          {say.date(figures.first + day, true)}
-        </p>
+        <Transport winder={winder} />
       </div>
+      <button type="button" className="key hero-save" onClick={store} disabled={busy}>
+        <Download size={19} aria-hidden="true" />
+        Save this poster
+      </button>
       <div className="hero-why">
         <h2>{poster ? poster.title : count ? t("An ordinary day") : t("A quiet day")}</h2>
         <p>
           {poster
-            ? tracks[poster.track].means()
+            ? tracks[poster.track].means(figures)
             : count
               ? plural(count, "One message, and nothing to put on a poster. Wind on.", "{number} messages, and nothing to put on a poster. Wind on.", { number: say.number(count) })
               : t("Nobody wrote anything. That happens too.")}
         </p>
       </div>
-      <Transport winder={winder} />
-      <button type="button" className="key hero-save" onClick={store} disabled={busy}>
-        <Download size={19} aria-hidden="true" />
-        Save this poster
-      </button>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 // Holds one chat and answers questions about it. Runs in the worker, or on the page where a
 // browser has none.
 import { yearOf } from "./clock";
-import { daysOf, divide, find } from "./findings";
+import { compare, daysOf, find } from "./findings";
 import { openFiles } from "./open";
 import type { Asks, Contents, Name } from "./protocol";
-import { around, search } from "./search";
+import { placeAt, read, search } from "./search";
 import type { Chat } from "./types";
 
 export type Desk = { [K in Name]: (ask: Asks[K]["ask"], progress: (done: number) => void) => Asks[K]["answer"] | Promise<Asks[K]["answer"]> };
@@ -23,18 +23,19 @@ export function makeDesk(): Desk {
     return chat;
   };
   return {
-    async open({ files, ...options }) {
-      const opened = await openFiles(files, options);
+    async open({ files, ...options }, progress) {
+      const opened = await openFiles(files, options, progress);
       if ("choices" in opened) return opened;
       chat = opened.chat;
       return contentsOf(chat);
     },
-    measure({ days, parts }, progress) {
+    measure({ days, sides }, progress) {
       const figures = find(here(), days, progress);
-      return parts ? { ...figures, parts: divide(here(), parts.days, parts.cut) } : figures;
+      return sides ? { ...figures, parts: compare(here(), sides) } : figures;
     },
-    divide: ({ days, cut }) => divide(here(), days, cut),
+    compare: ({ sides }) => compare(here(), sides),
     search: ({ query, days, who }) => search(here(), query, days, who),
-    around: ({ index }) => around(here(), index),
+    read: ({ from, count }) => read(here(), from, count),
+    placeAt: ({ at }) => placeAt(here(), at),
   };
 }

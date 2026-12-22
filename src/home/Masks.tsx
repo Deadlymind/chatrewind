@@ -17,7 +17,7 @@ function Tape({ off, place, children }: { off: boolean; place: number; children?
   );
 }
 
-export function Masks({ figures, language }: { figures: Figures; language: string }) {
+export function Masks({ figures, letters }: { figures: Figures; letters: string }) {
   const [names, setNames] = useState(false);
   const [words, setWords] = useState(false);
   const right = rtl();
@@ -27,15 +27,29 @@ export function Masks({ figures, language }: { figures: Figures; language: strin
   const lines = useMemo(() => {
     const order = [t("Maya"), t("Theo"), t("Ines"), t("Sami"), t("Aya"), t("Olaf")];
     return lostHour()
-      .slice(0, 9)
+      .slice(0, 8)
       .map(([who, text], index) => ({ name: order[who], member: (people.find((person) => person.name === order[who])?.id ?? who) + 1, text, time: `14:${String(2 + Math.floor(index / 3)).padStart(2, "0")}` }));
-  }, [people, language]);
+  }, [people, letters]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: so are the texts on the posters
   const posters = useMemo(() => {
     const look: Look = { format: "portrait", names, words, dates: true, nicknames: {}, signed: true, rtl: right };
-    return (["share", "words"] as const).map((track) => ({ track, title: tracks[track].title(figures), scene: draw(track, figures, look, tracks[track].colour) }));
-  }, [figures, names, words, right, language]);
-  const seen = useMemo(() => readable(posters.map((poster) => poster.scene), figures), [posters, figures]);
+    const covered: Look = { ...look, names: false, words: false };
+    return (["share", "words"] as const).map((track) => ({
+      track,
+      title: tracks[track].title(figures),
+      scene: draw(track, figures, look, tracks[track].colour),
+      covered: draw(track, figures, covered, tracks[track].colour),
+    }));
+  }, [figures, names, words, right, letters]);
+  const seen = useMemo(
+    () =>
+      readable(
+        posters.map(({ scene }) => scene),
+        posters.map(({ covered }) => covered),
+        figures,
+      ),
+    [posters, figures],
+  );
   return (
     <section className="masks">
       <div className="masks-words">
@@ -76,7 +90,7 @@ export function Masks({ figures, language }: { figures: Figures; language: strin
         </ol>
       </figure>
       {posters.map(({ track, title, scene }) => (
-        <Poster key={track} scene={scene} label={title} className={`masks-${track}`} />
+        <Poster key={track} scene={scene} label={title} className="masks-poster" />
       ))}
     </section>
   );

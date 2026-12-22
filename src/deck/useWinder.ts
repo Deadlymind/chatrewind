@@ -3,8 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Winder } from "./winder";
 
 /** One tape for the life of a component. */
-export function useWinder(length: number, stops: readonly number[], start: number): Winder {
-  const [winder] = useState(() => new Winder(length, stops, start));
+export function useWinder(length: number, stops: readonly number[], start: number, grain = 1): Winder {
+  const [winder] = useState(() => new Winder(length, stops, start, grain));
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const read = () => {
@@ -35,6 +35,15 @@ export function useMode(winder: Winder): Winder["mode"] {
     winder.listen,
     () => winder.mode,
     () => winder.mode,
+  );
+}
+
+/** What the words beside the tape are about: see `focus` in winder.ts. */
+export function useFocus(winder: Winder): number {
+  return useSyncExternalStore(
+    (fn) => winder.watch(fn),
+    () => winder.focus,
+    () => winder.focus,
   );
 }
 

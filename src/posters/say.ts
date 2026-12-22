@@ -43,6 +43,13 @@ export function shortDate(day: number, year = false): string {
 export const month = (day: number, length: "long" | "short" = "long"): string => (inEnglish() ? longMonths[partsOf(day).month].slice(0, length === "long" ? undefined : 3) : through({ month: length }, day));
 export const yearOf = (day: number): string => String(partsOf(day).year);
 
+/** From one day to another. A whole calendar year is called by its number. */
+export function stretch({ first, last }: { first: number; last: number }, years: boolean): string {
+  const [from, to] = [partsOf(first), partsOf(last)];
+  if (years && from.year === to.year && from.date === 1 && from.month === 0 && to.date === 31 && to.month === 11) return String(from.year);
+  return t("{first} to {last}", { first: date(first, years), last: date(last, years) });
+}
+
 /** A month, a quarter or a year, as a heading. */
 export function span({ first, unit }: { first: number; unit: "month" | "quarter" | "year" }): string {
   if (unit === "year") return yearOf(first);

@@ -2,7 +2,7 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { monthsBetween } from "@/engine/clock";
 import type { Reader } from "@/engine/client";
-import type { Part } from "@/engine/findings";
+import { cutAt, type Part } from "@/engine/findings";
 import { plural, t } from "@/i18n";
 import * as say from "@/posters/say";
 import { bundle, type Figures } from "@/posters/scenes";
@@ -23,7 +23,7 @@ function countDays(figures: Figures, first: number, last: number): Pick<Part, "f
 
 /** The days of the tape bent into a circle, with a cut that can be moved. */
 export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut: number; onCut: (day: number) => void; onEnd?: () => void }) {
-  const box = useRef<SVGSVGElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const days = figures.perDay.length;
   const rays = useMemo(() => {
     const list = bundle(figures.perDay, 366);
@@ -43,7 +43,7 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
     return list.filter((_, index) => index % each === 0).map((one, index, all) => ({ ...one, at: ((Math.max(figures.first, one.day) + (all[index + 1]?.day ?? figures.last)) / 2 - figures.first) / days }));
   }, [figures.first, figures.last, days]);
 
-  const from = (event: PointerEvent<SVGSVGElement>) => {
+  const from = (event: PointerEvent<HTMLDivElement>) => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
     const turn = Math.atan2(event.clientX - rect.left - rect.width / 2, -(event.clientY - rect.top - rect.height / 2));
@@ -59,10 +59,9 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
   };
   const [kx, ky] = point(part, outer + 30);
   return (
-    <svg
+    <div
       ref={box}
       className="ring"
-      viewBox="-340 -340 680 680"
       role="slider"
       tabIndex={0}
       aria-label={t("Where the period is cut")}
@@ -78,6 +77,7 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
       onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && from(event)}
       onPointerUp={onEnd}
     >
+      <svg viewBox="-340 -340 680 680" aria-hidden="true">
       <path className="ring-first" d={rays.filter((ray) => ray.at < part).map((ray) => ray.d).join("")} />
       <path className="ring-second" d={rays.filter((ray) => ray.at >= part).map((ray) => ray.d).join("")} />
       {months.map(({ day, at }) => {
@@ -92,7 +92,8 @@ export function DayRing({ figures, cut, onCut, onEnd }: { figures: Figures; cut:
       <path className="ring-cut" d={`M${point(part, inner - 12).join(" ")}L${kx} ${ky}`} />
       <circle className="ring-knob" cx={kx} cy={ky} r="17" />
       <path className="ring-grip" d={`M${kx - 5} ${ky - 5}v10M${kx + 5} ${ky - 5}v10`} transform={`rotate(${part * 360} ${kx} ${ky})`} />
-    </svg>
+      </svg>
+    </div>
   );
 }
 
@@ -145,7 +146,7 @@ export function YearRing({ figures, reader }: { figures: Figures; reader: () => 
         const desk = await reader();
         for (let at = -1; active && at !== asked.current.cut; ) {
           at = asked.current.cut;
-          const measured = await desk.ask("divide", { days: { first: figures.first, last: figures.last }, cut: at });
+          const measured = await desk.ask("compare", { sides: cutAt(figures, at) });
           if (active) setParts({ cut: at, parts: measured });
         }
       } catch {

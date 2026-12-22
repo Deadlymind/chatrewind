@@ -92,8 +92,8 @@
   transform: translate(-14px, -18px) rotate(-14deg) scaleX(0.05);
   opacity: 0;
 }
-.masks .poster {
-  align-self: stretch;
+.masks-poster {
+  align-self: start;
 }
 
 @media (max-width: 1080px) {
@@ -120,7 +120,8 @@
   }
   .printout li {
     grid-template-columns: 2.9em minmax(0, 1fr);
-    gap: 4px 12px;
+    gap: 10px 14px;
+    padding-block: 11px 13px;
   }
   .printout-text {
     grid-column: 2;

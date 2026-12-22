@@ -39,6 +39,8 @@ export type Findings = Days & {
   total: number;
   people: Person[];
   perDay: number[];
+  /** What is drawn on the tape: the messages of each day, or of finer steps when there are few days. */
+  bars: { size: number; counts: number[] };
   activeDays: number;
   /** Messages by hour of the day. */
   hours: number[];
@@ -109,6 +111,9 @@ export function spansOf({ first, last }: Days): Span[] {
   const heads = months.filter(({ month }, index) => index === 0 || month % step === 0);
   return heads.map((head, index) => ({ unit, first: Math.max(first, head.day), last: Math.min(last, (heads[index + 1]?.day ?? last + 1) - 1) }));
 }
+
+/** How many days one bar on the tape stands for, so that even a single evening fills a tape. */
+export const barSize = (days: number): number => [1, 1 / 2, 1 / 4, 1 / 8, 1 / 24, 1 / 48].find((size) => days / size >= 120) ?? 1 / 144;
 
 type Tally = { texts: number; words: Map<string, number> };
 /** Counts in how many texts each word stands, and how it was usually written. */
@@ -189,6 +194,10 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
   const replies: number[][] = chat.people.map(() => []);
   const allReplies: number[] = [];
   const perDay = new Array<number>(days.last - days.first + 1).fill(0);
+  const size = barSize(perDay.length);
+  // Whole milliseconds, so that nothing falls into the step before its own.
+  const step = Math.round(size * DAY);
+  const counts = size === 1 ? perDay : new Array<number>(Math.round(perDay.length / size)).fill(0);
   const hours = new Array<number>(24).fill(0);
   const week = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
   const media = Object.fromEntries(mediaKinds.map((kind) => [kind, 0])) as Record<MediaKind, number>;
@@ -219,6 +228,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     const before = messages[index - 1];
     person.messages += 1;
     perDay[day - days.first] += 1;
+    if (size < 1) counts[Math.floor((at - days.first * DAY) / step)] += 1;
     hours[hour] += 1;
     week[weekdayOf(day)][hour] += 1;
 
@@ -326,6 +336,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     total: to - from,
     people: people.filter((person) => person.messages).sort((a, b) => b.messages - a.messages || a.id - b.id),
     perDay,
+    bars: { size, counts },
     activeDays: perDay.filter(Boolean).length,
     hours,
     week,
@@ -348,6 +359,8 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
 /** One side of a comparison. */
 export type Part = Days & {
   total: number;
+  /** Messages of each day. */
+  days: number[];
   /** Messages per day, silent days included. */
   perDay: number;
   /** Days without a single message. */
@@ -363,19 +376,24 @@ export type Part = Days & {
   emoji?: string;
 };
 
-/** Measures the days before `cut` and the days from it on. */
-export function divide(chat: Chat, days: Days, cut: number): [Part, Part] {
-  const sides: Days[] = [
-    { first: days.first, last: cut - 1 },
-    { first: cut, last: days.last },
-  ];
+export type Sides = [Days, Days];
+/** The days before `cut`, and the days from it on. */
+export const cutAt = ({ first, last }: Days, cut: number): Sides => [
+  { first, last: cut - 1 },
+  { first: cut, last },
+];
+/** Two halves. An odd day goes to the first one. */
+export const halvesOf = (days: Days): Sides => cutAt(days, days.first + Math.ceil((days.last - days.first + 1) / 2));
+
+/** Measures two stretches of a chat in the same way. */
+export function compare(chat: Chat, sides: Sides): [Part, Part] {
   const counter = new WordCounter(2, chat.people);
   const parts = sides.map((side, place): Part => {
     const from = placeOf(chat.messages, side.first);
     const to = placeOf(chat.messages, side.last + 1);
     const hours = new Array<number>(24).fill(0);
     const people = new Array<number>(chat.people.length).fill(0);
-    const active = new Set<number>();
+    const days = new Array<number>(Math.max(1, side.last - side.first + 1)).fill(0);
     const waits: number[] = [];
     const emoji = new Map<string, number>();
     let nights = 0;
@@ -387,7 +405,7 @@ export function divide(chat: Chat, days: Days, cut: number): [Part, Part] {
       const before = index > from ? chat.messages[index - 1] : undefined;
       hours[hour] += 1;
       people[who] += 1;
-      active.add(day);
+      days[day - side.first] += 1;
       if (hour < NIGHT_END) nights += 1;
       if (before) {
         longest = Math.max(longest, at - before.at);
@@ -396,8 +414,7 @@ export function divide(chat: Chat, days: Days, cut: number): [Part, Part] {
       for (const mark of emojiOf(text)) emoji.set(mark, (emoji.get(mark) ?? 0) + 1);
       if (text) counter.add(place, wordsOf(withoutLinks(text)));
     }
-    const length = Math.max(1, side.last - side.first + 1);
-    return { ...side, total: to - from, perDay: (to - from) / length, silent: length - active.size, hour: largest(hours), reply: median(waits), nights, longest, who: largest(people), emoji: top(emoji, 1)[0]?.[0] };
+    return { ...side, total: to - from, days, perDay: (to - from) / days.length, silent: days.filter((count) => !count).length, hour: largest(hours), reply: median(waits), nights, longest, who: largest(people), emoji: top(emoji, 1)[0]?.[0] };
   });
   const [first, second] = counter.telling();
   parts[0].word = first?.word;

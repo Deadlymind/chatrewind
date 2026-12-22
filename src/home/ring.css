@@ -28,8 +28,6 @@
   position: relative;
 }
 .ring {
-  width: 100%;
-  height: auto;
   cursor: grab;
   touch-action: none;
   border-radius: 50%;

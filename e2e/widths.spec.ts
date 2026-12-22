@@ -15,7 +15,8 @@ test("the tables of letter widths match the fonts", async ({ page }) => {
     const style = getComputedStyle(document.documentElement);
     const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
     const measure = async (name: string, weight: number) => {
-      const font = `${weight} 1000px ${style.getPropertyValue(name)}`;
+      // Only the font itself: the fallback after it exists on some systems only, and one missing face fails the whole list.
+      const font = `${weight} 1000px ${style.getPropertyValue(name).split(",")[0]}`;
       await document.fonts.load(font, all);
       context.font = font;
       return Object.fromEntries([...all].map((letter) => [letter, Math.round(context.measureText(letter).width)]));

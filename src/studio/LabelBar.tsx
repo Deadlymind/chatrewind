@@ -1,0 +1,126 @@
+"use client";
+import { FolderOpen, Redo2, SlidersHorizontal, Undo2 } from "lucide-react";
+import type { Contents } from "@/engine/protocol";
+import type { Order, Source } from "@/engine/types";
+import { plural, t } from "@/i18n";
+import * as say from "@/posters/say";
+import type { Figures } from "@/posters/scenes";
+import { Menu } from "./Menu";
+import type { Period } from "./period";
+import { Switch } from "./Switch";
+
+export type Seen = { names: boolean; words: boolean; dates: boolean };
+const orders: [Order, () => string][] = [
+  ["auto", () => t("Find out by itself")],
+  ["dmy", () => t("Day first")],
+  ["mdy", () => t("Month first")],
+];
+const sourceName = (source: Source): string => ({ whatsapp: "WhatsApp", telegram: "Telegram", meta: t("Messenger or Instagram"), line: "LINE", kakao: "KakaoTalk", signal: "Signal", text: t("Text file"), table: t("Table") })[source];
+
+type Props = {
+  contents: Contents;
+  figures: Figures;
+  sample: boolean;
+  period: Period;
+  choosePeriod: (period: Period) => void;
+  seen: Seen;
+  see: (seen: Seen) => void;
+  order: Order;
+  chooseOrder: (order: Order) => void;
+  askColumns?: () => void;
+  keep: boolean;
+  setKeep: (keep: boolean) => void;
+  pick: () => void;
+  eject: () => void;
+  history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
+};
+
+/** The label of the cassette: what is on it, what of it may be seen, and how it was read. */
+export function LabelBar({ contents, figures, sample, period, choosePeriod, seen, see, order, chooseOrder, askColumns, keep, setKeep, pick, eject, history }: Props) {
+  const long = contents.last - contents.first > 380;
+  return (
+    <header className="label">
+      <div className="label-name">
+        <h1 data-user-content="">{contents.title || t("Your chat")}</h1>
+        <ul className="label-facts" data-user-content="">
+          <li>{plural(figures.total, "{number} message", "{number} messages", { number: say.number(figures.total) })}</li>
+          <li>{plural(figures.people.length, "{number} person", "{number} people", { number: say.number(figures.people.length) })}</li>
+          <li>{say.stretch(figures, true)}</li>
+          <li>{sample ? t("A made-up club to try everything with") : sourceName(contents.source)}</li>
+        </ul>
+      </div>
+      <div className="label-tools">
+        {long || contents.years.length > 1 ? (
+          <label className="label-period">
+            <span>Period</span>
+            <select value={String(period)} onChange={(event) => choosePeriod(event.target.value === "all" || event.target.value === "last" ? event.target.value : Number(event.target.value))}>
+              <option value="all">{t("The whole chat")}</option>
+              {long ? <option value="last">{t("The last 12 months")}</option> : null}
+              {[...contents.years].reverse().map(([year]) => (
+                <option key={year} value={year} data-user-content="">
+                  {year}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <fieldset className="switches" aria-label={t("Show on the posters")}>
+          <span className="switches-name" aria-hidden="true">
+            {t("Show on the posters")}
+          </span>
+          <Switch on={seen.names} change={(names) => see({ ...seen, names })}>
+            {t("Names")}
+          </Switch>
+          <Switch on={seen.words} change={(words) => see({ ...seen, words })}>
+            {t("Words")}
+          </Switch>
+          <Switch on={seen.dates} change={(dates) => see({ ...seen, dates })}>
+            {t("Dates")}
+          </Switch>
+        </fieldset>
+        <div className="label-keys">
+          <button type="button" className="key square" aria-label={t("Undo")} disabled={!history.canUndo} onClick={history.undo}>
+            <Undo2 size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="key square" aria-label={t("Redo")} disabled={!history.canRedo} onClick={history.redo}>
+            <Redo2 size={20} aria-hidden="true" />
+          </button>
+          {sample ? null : (
+            <Menu className="key square" name={t("About this chat")} label={<SlidersHorizontal size={20} aria-hidden="true" />}>
+              {contents.order ? (
+                <fieldset className="menu-part">
+                  <legend>Dates in this file</legend>
+                  {orders.map(([value, name]) => (
+                    <label key={value} className="menu-choice">
+                      <input type="radio" name="order" value={value} checked={order === value} onChange={() => chooseOrder(value)} />
+                      <span>{value === "auto" ? `${name()} (${contents.order === "mdy" ? t("Month first") : t("Day first")})` : name()}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+              {askColumns ? (
+                <button type="button" className="menu-item" onClick={askColumns}>
+                  Choose the columns
+                </button>
+              ) : null}
+              <label className="menu-choice menu-part">
+                <input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
+                <span>
+                  <strong>Keep this chat on this device</strong>
+                  <small>It stays in the storage of this browser until you clear it. Without this it is forgotten when you close the tab.</small>
+                </span>
+              </label>
+              <button type="button" className="menu-item" onClick={eject}>
+                Take the chat out
+              </button>
+            </Menu>
+          )}
+          <button type="button" className="key" onClick={pick}>
+            <FolderOpen size={20} aria-hidden="true" />
+            Open a chat
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

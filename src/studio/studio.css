@@ -1,0 +1,1207 @@
+/* The workspace: the label of the cassette on top, the tape along the lower edge, the poster
+   between them, the inlay card on the left and the figures on the right. */
+.studio {
+  display: grid;
+  grid-template: "label label label" auto "notes notes notes" auto "tabs stage figures" auto "list stage figures" minmax(0, 1fr) "list stage look" auto "list stage save" auto "tape tape tape" auto / 312px minmax(0, 1fr) 348px;
+  height: calc(100svh - 72px);
+  min-height: 660px;
+}
+.studio > .label {
+  grid-area: label;
+}
+.studio > .studio-notes {
+  grid-area: notes;
+}
+.studio > .deck-stage {
+  grid-area: stage;
+}
+.studio > .window {
+  grid-area: tape;
+}
+.studio > .tabs {
+  grid-area: tabs;
+}
+.studio > :is(.order, .messages) {
+  grid-area: list;
+}
+.studio > .figures {
+  grid-area: figures;
+}
+.studio > .look {
+  grid-area: look;
+}
+.studio > .save {
+  grid-area: save;
+}
+.studio:not([data-tab="messages"]) > .messages,
+.studio[data-tab="messages"] > .order {
+  display: none;
+}
+
+/* The paper label, with the stripes that every cassette has. */
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 32px;
+  padding: 12px var(--side) 13px;
+  background: linear-gradient(var(--tomato) 0 3px, var(--butter) 3px 6px, var(--sky) 6px) bottom / 100% 9px no-repeat var(--paper);
+  padding-bottom: 21px;
+}
+.label-name {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.label h1 {
+  overflow: hidden;
+  font-size: 25px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.label-tools,
+.label-keys,
+.label-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.label-tools {
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.studio select,
+.studio input:is([type="text"], [type="search"], [type="date"]),
+.card select,
+.card input:is([type="text"], [type="search"]) {
+  min-height: 42px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 2px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+}
+.studio select:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.key.square {
+  width: 46px;
+  padding-inline: 0;
+}
+.key.slim {
+  min-height: 40px;
+  padding: 6px 14px 5px;
+  font-size: 16px;
+}
+/* On paper a key needs a face of its own. */
+.studio :is(.label, .order, .messages, .figures, .look, .save) .key:not(.main),
+.card .key:not(.main) {
+  --key: var(--ground);
+}
+:root.dark .studio :is(.label, .order, .messages, .figures, .look, .save) .key:not(.main),
+:root.dark .card .key:not(.main) {
+  --key: #323a77;
+}
+
+/* The little tabs on the back of a cassette: filled, or broken out. */
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.switches-name {
+  color: var(--muted);
+  font-size: 15px;
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 650;
+}
+.switch-slot {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border: 2px solid var(--edge);
+  border-radius: 3px;
+  background: var(--ground);
+  transition: background-color 0.15s;
+}
+.switch-slot::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 14px;
+  background: var(--edge);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"] .switch-slot {
+  border-color: var(--ink);
+  background: var(--mint);
+}
+.switch[aria-checked="true"] .switch-slot::after {
+  background: var(--navy);
+  transform: translateX(16px);
+}
+[dir="rtl"] .switch-slot::after {
+  inset: 3px 3px 3px auto;
+}
+[dir="rtl"] .switch[aria-checked="true"] .switch-slot::after {
+  transform: translateX(-16px);
+}
+
+/* What has to be said about the file. */
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px var(--side);
+  background: var(--butter);
+  color: var(--navy);
+}
+.note p {
+  flex: 1 1 340px;
+  max-width: 62em;
+}
+.note.bad {
+  background: var(--press);
+  color: #ffffff;
+}
+.note .key {
+  --key: #ffffff;
+  --key-side: rgb(21 25 55 / 0.45);
+  color: var(--navy);
+}
+.note :focus-visible {
+  outline-color: var(--navy);
+}
+.note.bad :focus-visible {
+  outline-color: #ffffff;
+}
+.note-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The poster stands as large as it can between the label and the tape. */
+.deck-stage {
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  min-width: 0;
+  direction: ltr;
+}
+.studio .stage {
+  grid-area: 1 / 2;
+  width: min(100cqw - 152px, (100cqh - 22px) * var(--shape));
+  height: 100cqh;
+}
+.leaf {
+  grid-row: 1;
+  align-self: center;
+  width: 54px;
+  height: 70px;
+  padding: 0;
+}
+.leaf.before {
+  grid-column: 1;
+  justify-self: end;
+  margin-right: 18px;
+}
+.leaf.after {
+  grid-column: 3;
+  margin-left: 18px;
+}
+:root.dark .studio .poster {
+  outline: 2px solid var(--line);
+  outline-offset: -2px;
+}
+.busy {
+  grid-area: 1 / 1 / 2 / 4;
+  z-index: 2;
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 12px 28px;
+  align-items: center;
+  width: min(360px, 100cqw - 32px);
+  padding: 22px 24px 24px;
+  background: var(--butter);
+  color: var(--navy);
+}
+.busy p {
+  font: var(--display-weight) 24px/1.15 var(--display);
+}
+.busy strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.busy progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 14px;
+  border: 0;
+  background: #ffffff;
+  accent-color: var(--press);
+}
+.busy progress::-webkit-progress-bar {
+  background: #ffffff;
+}
+.busy progress::-webkit-progress-value {
+  background: var(--press);
+}
+.busy progress::-moz-progress-bar {
+  background: var(--press);
+}
+.busy .key {
+  --key: #ffffff;
+  --key-side: #cfa93d;
+  justify-self: end;
+}
+.studio[data-busy] .reel {
+  animation: reel 1.5s linear infinite;
+}
+@keyframes reel {
+  to {
+    rotate: -360deg;
+  }
+}
+
+.tabs {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+}
+.tabs button {
+  flex: 1;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 3px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font-weight: 650;
+}
+.tabs button:hover {
+  color: var(--ink);
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--press);
+  color: var(--ink);
+}
+.tabs button:focus-visible,
+.order-go:focus-visible,
+.message button:focus-visible,
+.chats button:focus-visible {
+  outline-offset: -3px;
+}
+.tab-figures {
+  display: none;
+}
+
+/* The inlay card: one ruled line for each poster. */
+.order {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+}
+.order ol {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.order li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto 34px;
+  align-items: center;
+  min-height: 41px;
+  border-bottom: 1px solid var(--line);
+}
+.order li[aria-current] {
+  background: var(--ground);
+}
+.order li[data-drag] {
+  background: var(--butter);
+  color: var(--navy);
+}
+.order-on {
+  justify-self: end;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--press);
+}
+.order-go {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  align-self: stretch;
+  padding: 5px 4px 5px 10px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1.25;
+  text-align: start;
+}
+[dir="rtl"] .order-go {
+  padding: 5px 10px 5px 4px;
+}
+.order-colour {
+  width: 14px;
+  height: 20px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.order-title {
+  font-weight: 650;
+}
+.order-figure {
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.order small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 14px;
+}
+.order li[data-off] .order-title {
+  color: var(--muted);
+  font-weight: 500;
+}
+.order-go:disabled {
+  cursor: default;
+}
+.order-steps {
+  display: flex;
+}
+.order-steps button,
+.order-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.order-steps button:hover:not(:disabled),
+.order-grip:hover {
+  color: var(--ink);
+}
+.order-steps button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.order-grip {
+  width: 34px;
+  cursor: grab;
+  touch-action: none;
+}
+.order li[data-drag] :is(.order-title, .order-figure, .order-grip) {
+  color: var(--navy);
+}
+.order-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 10px;
+  padding: 12px 14px 16px;
+}
+.order-foot .key {
+  flex: 1 1 auto;
+}
+
+/* The figures behind the poster. */
+.figures {
+  overflow-y: auto;
+  padding: 18px 22px 20px;
+  background: var(--paper);
+}
+.figures h2 {
+  font-size: 23px;
+  line-height: 1.15;
+}
+.figures > p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 16px;
+}
+.figures-list {
+  margin-top: 14px;
+}
+.figures-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding-block: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.figures-list > [data-bar] {
+  border: 0;
+  padding-bottom: 5px;
+}
+.figures-list > [data-bar]::after {
+  content: "";
+  grid-column: 1 / -1;
+  height: 9px;
+  background: linear-gradient(var(--bar) 0 0) no-repeat 0 / var(--share) 100% var(--ground);
+}
+[dir="rtl"] .figures-list > [data-bar]::after {
+  background-position: 100% 0;
+}
+.figures-list dt {
+  overflow-wrap: anywhere;
+}
+.figures-list dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.figures-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 10px;
+  margin-top: 18px;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.compare label {
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  font-size: 15px;
+}
+.compare label:first-child {
+  grid-column: 1 / -1;
+}
+.compare-table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.compare-table :is(th, td) {
+  padding: 7px 0 7px 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 650;
+  text-align: end;
+  vertical-align: baseline;
+}
+[dir="rtl"] .compare-table :is(th, td) {
+  padding: 7px 10px 7px 0;
+}
+.compare-table th {
+  font-weight: 400;
+  line-height: 1.25;
+}
+.compare-table thead th {
+  color: var(--muted);
+  font-size: 14px;
+}
+.compare-table tbody th {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+/* What was said. */
+.messages {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  background: var(--paper);
+}
+.messages-search {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.messages-search select {
+  width: 100%;
+}
+.search {
+  position: relative;
+  display: block;
+}
+.search svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 11px;
+  margin-block: auto;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input[type="search"] {
+  width: 100%;
+  padding-inline-start: 38px;
+}
+.messages-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.messages-list {
+  overflow-y: auto;
+  padding: 0 14px 16px;
+  border-top: 1px solid var(--line);
+}
+.message-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 0 5px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 700;
+}
+.message {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.message > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.message-head,
+.message-text {
+  display: block;
+}
+.message-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 7px;
+  font-size: 15px;
+}
+.message-head time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.message-text {
+  padding-bottom: 7px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.message-text i {
+  color: var(--muted);
+}
+.message > button:hover {
+  background: var(--ground);
+}
+.message[data-here] {
+  margin-inline: -14px;
+  padding-inline: 14px;
+  background: var(--butter);
+  color: var(--navy);
+}
+.message[data-here] :is(time, i) {
+  color: inherit;
+}
+.message mark,
+.messages mark {
+  background: var(--butter);
+  color: var(--navy);
+}
+
+/* How the posters look, and everything that leaves the page. */
+.look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.look fieldset {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.formats {
+  flex: 1 1 100%;
+  gap: 6px;
+}
+.formats button {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: none;
+  font-size: 16px;
+  font-weight: 650;
+}
+.formats button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.format-shape {
+  flex: none;
+  width: 13px;
+  border: 2px solid currentColor;
+}
+.format-shape.story {
+  height: 22px;
+}
+.format-shape.portrait {
+  width: 15px;
+  height: 19px;
+}
+.format-shape.square {
+  width: 16px;
+  height: 16px;
+}
+.colours {
+  flex: 1 1 100%;
+  gap: 8px;
+}
+.colours button {
+  position: relative;
+  flex: 1 1 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.colours button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--edge),
+    0 0 0 2px var(--paper),
+    0 0 0 5px var(--ink);
+}
+.colours:disabled button {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.save {
+  padding: 14px 22px 20px;
+  background: var(--paper);
+}
+.save-check {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.save-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px 46px;
+  gap: 14px 8px;
+  margin-top: 10px;
+}
+.save-one {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  font-size: 18px;
+}
+.only-phone {
+  display: none;
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  width: min(340px, 100vw - 16px);
+  margin: 0;
+  padding: 8px;
+  border: 2px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font-weight: 600;
+  text-align: start;
+}
+.menu-item:hover:not(:disabled) {
+  background: var(--ground);
+}
+.menu-item svg {
+  flex: none;
+}
+.menu-part {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.menu-part + *,
+.menu > * + .menu-part {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.menu legend {
+  padding: 8px 10px 2px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.menu-choice {
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px;
+  cursor: pointer;
+}
+.menu-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--press);
+}
+.menu-choice small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* Questions: which column, which chat, which nickname. */
+.card {
+  width: min(760px, 100vw - 24px);
+  max-height: min(760px, 100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.card::backdrop {
+  background: rgb(11 14 36 / 0.72);
+}
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: inherit;
+  padding: 26px clamp(18px, 4vw, 34px) 28px;
+  border-top: 9px solid var(--butter);
+}
+.card h2 {
+  font-size: 28px;
+}
+.card-body > p {
+  max-width: 34em;
+  color: var(--muted);
+}
+.card-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.columns {
+  overflow: auto;
+}
+.columns table {
+  border-collapse: collapse;
+}
+.columns :is(th, td) {
+  min-width: 150px;
+  max-width: 280px;
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.columns th label {
+  display: grid;
+  gap: 5px;
+}
+.columns td {
+  font-size: 15px;
+}
+.columns [data-out] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.chats,
+.nicknames {
+  min-height: 0;
+  overflow-y: auto;
+}
+.chats button {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-weight: 650;
+  text-align: start;
+}
+.chats button:hover {
+  background: var(--ground);
+}
+.chats small {
+  flex: none;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+.nicknames label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 14px;
+  align-items: center;
+  padding: 5px 5px 5px 0;
+}
+.nicknames span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One poster after the other, on the whole screen, which takes its colour. */
+.story {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: #ffffff;
+  direction: ltr;
+}
+.story[data-light] {
+  color: var(--navy);
+}
+.story[open] {
+  display: grid;
+  grid-template: "bar bar bar" auto "before poster after" minmax(0, 1fr) "keys keys keys" auto / minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.story :focus-visible {
+  outline-color: currentColor;
+}
+.story-bar {
+  grid-area: bar;
+  display: flex;
+  gap: 5px;
+  padding: 14px 16px 10px;
+}
+.story-bar span {
+  position: relative;
+  flex: 1;
+  height: 5px;
+}
+.story-bar span::before,
+.story-bar span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+}
+.story-bar span::before {
+  opacity: 0.3;
+}
+.story-bar span::after {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.story-bar [data-past]::after {
+  transform: none;
+}
+.story-bar [data-now]::after {
+  transform: scaleX(var(--done, 0));
+}
+.story-poster {
+  grid-area: poster;
+  align-self: center;
+  width: min(100vw - 176px, (100dvh - 104px) * var(--shape));
+}
+.story-side {
+  display: grid;
+  align-items: center;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+}
+.story-side.before {
+  grid-area: before;
+  justify-items: end;
+}
+.story-side.after {
+  grid-area: after;
+  justify-items: start;
+}
+.story-side:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.story-side:focus-visible {
+  outline-offset: -8px;
+}
+.story-keys {
+  grid-area: keys;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 6px 16px 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.story-keys button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  background: none;
+}
+
+/* Two columns: the poster, and one panel for the card, the figures and the messages. */
+@media (max-width: 1199px) {
+  .studio {
+    grid-template: "label label" auto "notes notes" auto "stage tabs" auto "stage list" minmax(0, 1fr) "stage look" auto "stage save" auto "tape tape" auto / minmax(0, 1fr) 336px;
+  }
+  .tab-figures {
+    display: block;
+  }
+  .studio > .figures {
+    grid-area: list;
+  }
+  .studio:not([data-tab="order"]) > .order,
+  .studio:not([data-tab="figures"]) > .figures {
+    display: none;
+  }
+}
+
+/* One column on a phone: the poster and its tape first, the saving always at hand. */
+@media (max-width: 759px) {
+  .studio {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .label {
+    gap: 8px 16px;
+    padding: 10px 16px 19px;
+  }
+  .label-name {
+    flex-basis: 100%;
+  }
+  .label h1 {
+    font-size: 23px;
+  }
+  .label-tools {
+    flex: 1;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .label-keys {
+    flex: 1 1 auto;
+  }
+  .label-keys .key:last-child {
+    flex: 1;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+  .label-period {
+    flex: 1 1 100%;
+  }
+  .label-period select {
+    flex: 1;
+  }
+  .switches {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 2px 10px;
+  }
+  .note {
+    padding-inline: 16px;
+  }
+  .deck-stage {
+    height: calc(min(100vw - 116px, 380px) / min(var(--shape), 1) + 14px);
+    max-height: 62svh;
+    padding-top: 14px;
+  }
+  .studio .stage {
+    width: min(100cqw - 116px, (100cqh - 14px) * var(--shape));
+  }
+  .leaf {
+    width: 44px;
+    height: 60px;
+  }
+  .leaf.before {
+    margin-right: 7px;
+  }
+  .leaf.after {
+    margin-left: 7px;
+  }
+  .look {
+    order: 1;
+    padding: 16px 16px 6px;
+    border: 0;
+  }
+  .colours button {
+    height: 44px;
+  }
+  .tabs {
+    order: 2;
+    margin-top: 10px;
+  }
+  .order,
+  .figures,
+  .messages {
+    order: 3;
+  }
+  .order ol {
+    overflow: visible;
+  }
+  .order li {
+    grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+    min-height: 50px;
+  }
+  .order-on {
+    justify-self: center;
+    width: 22px;
+    height: 22px;
+  }
+  .order-steps button,
+  .order-grip {
+    width: 44px;
+    height: 48px;
+  }
+  .order-steps {
+    grid-area: 2 / 2;
+  }
+  .order-go {
+    padding-block: 8px;
+  }
+  .order-foot,
+  .figures {
+    padding: 18px 16px 22px;
+  }
+  .messages-list {
+    max-height: 70svh;
+  }
+  .key.slim,
+  .studio select,
+  .studio input:is([type="text"], [type="search"], [type="date"]) {
+    min-height: 46px;
+  }
+  .save {
+    display: contents;
+  }
+  .save-check {
+    order: 4;
+    padding: 14px 16px 18px;
+    background: var(--paper);
+  }
+  .save-keys {
+    order: 5;
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    grid-template-columns: minmax(0, 1fr) 48px 48px;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+    border-top: 2px solid var(--line);
+    background: var(--paper);
+  }
+  .save-one {
+    grid-column: 1;
+    min-height: 48px;
+    padding-inline: 10px;
+    font-size: 17px;
+  }
+  .save-all {
+    display: none;
+  }
+  .only-phone {
+    display: flex;
+  }
+  .story-poster {
+    width: min(100vw, (100dvh - 104px) * var(--shape));
+  }
+  .story[open] {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+    justify-items: center;
+  }
+  .story-side {
+    position: absolute;
+    top: 60px;
+    bottom: 80px;
+    width: 33%;
+    padding: 0 4px;
+  }
+  .story-side.before {
+    left: 0;
+    justify-items: start;
+  }
+  .story-side.after {
+    right: 0;
+    justify-items: end;
+  }
+}

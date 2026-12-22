@@ -2,7 +2,7 @@
 import { readMeta } from "./meta";
 import { readBlocks, readDailyLines, readDatedLines, readHeadedLines } from "./lines";
 import { bare } from "./stamp";
-import { readTable, rowsOf, rowsOfRecords, separatorOf } from "./table";
+import { columnsOf, readTable, rowsOf, rowsOfRecords, separatorOf } from "./table";
 import { type Choice, readTelegram, telegramChoices } from "./telegram";
 import { type Chat, type ColumnRole, type Entry, label, type Order, ReadError, type Reading } from "./types";
 import { listZip, openPart } from "./zip";
@@ -80,8 +80,15 @@ function recordsIn(data: unknown): unknown[] | undefined {
     .sort((a, b) => b.length - a.length)[0];
 }
 
+/** Reads a table, or asks which of its columns is which. */
+function readRows(rows: string[][], order: Order, columns?: ColumnRole[]): Omit<Reading, "title"> {
+  const table = readTable(rows, order, columns);
+  if (table?.entries.length) return table;
+  throw new ReadError(columns ? label("No row has a date that can be read. Choose another column for the date.") : label("It is not clear which column of this table is which."), columnsOf(rows, columns));
+}
+
 /** Reads one text. Throws a ReadError that says what to do. */
-export function readText(name: string, given: string, { order, columns, pick }: OpenOptions): Reading | { choices: Choice[] } {
+export function readText(name: string, given: string, { order, columns, pick }: OpenOptions, progress?: (done: number) => void): Reading | { choices: Choice[] } {
   const text = given.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   if (!text.trim()) throw new ReadError(label("This file is empty."));
   const title = titleOf(name);
@@ -92,21 +99,18 @@ export function readText(name: string, given: string, { order, columns, pick }: 
     const known = readTelegram(data, pick) ?? readMeta(data);
     if (known) return { ...known, title: known.title || title };
     const records = recordsIn(data);
-    const table = records ? readTable(rowsOfRecords(records), order, columns) : undefined;
-    if (table?.entries.length) return { ...table, title };
+    const rows = records ? rowsOfRecords(records) : [];
+    if (rows.length > 1 && rows[0].length > 1) return { ...readRows(rows, order, columns), title };
     throw new ReadError(label("This JSON file holds no messages with a date."));
   }
   const separator = /\.[ct]sv$/i.test(name) || columns ? separatorOf(text) : undefined;
-  if (separator) {
-    const table = readTable(rowsOf(text, separator), order, columns);
-    if (table && (table.entries.length || columns)) return { ...table, title };
-  }
+  if (separator) return { ...readRows(rowsOf(text, separator), order, columns), title };
   const found = readDailyLines(text) ?? readBlocks(text) ?? readHeadedLines(text, order);
   if (found) return { ...found, title };
-  const dated = readDatedLines(text, order);
+  const dated = readDatedLines(text, order, progress);
   if (dated.entries.length) return { ...dated, title };
-  const other = separator ?? separatorOf(text);
-  const table = other ? readTable(rowsOf(text, other), order, columns) : undefined;
+  const other = separatorOf(text);
+  const table = other ? readTable(rowsOf(text, other), order) : undefined;
   if (table?.entries.length) return { ...table, title };
   throw new ReadError(dated.skipped ? label("The dates in this file do not exist in the calendar. Try the other date order.") : label("No messages with a date were found. Export the chat as text and open that file."));
 }
@@ -145,11 +149,11 @@ export function assemble(readings: readonly Reading[]): Chat {
   };
 }
 
-export async function openFiles(files: readonly File[], options: OpenOptions): Promise<Opened> {
+export async function openFiles(files: readonly File[], options: OpenOptions, progress?: (done: number) => void): Promise<Opened> {
   const readings: Reading[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     for (const { name, text } of await textsOf(file)) {
-      const found = readText(name, text, options);
+      const found = readText(name, text, options, (done) => progress?.((index + done) / files.length));
       if ("choices" in found) return found;
       readings.push(found);
     }

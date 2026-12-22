@@ -1,6 +1,6 @@
 // What is on the tape: every poster with its title, what exactly it counts, where on the tape
 // it belongs, the figures behind it, and the reason when there is nothing to show.
-import { dayOf } from "@/engine/clock";
+import { DAY, dayOf } from "@/engine/clock";
 import { type Kind, mediaKinds } from "@/engine/types";
 import { plural, t } from "@/i18n";
 import type { SchemeName } from "./palette";
@@ -12,7 +12,7 @@ export type Row = { name: string; value: string; share?: number; own?: boolean }
 export type Track = {
   title: (figures: Figures) => string;
   /** What is counted, in one or two sentences. */
-  means: () => string;
+  means: (figures: Figures) => string;
   colour: SchemeName;
   /** The day at which the tape stops for it. */
   at: (figures: Figures) => number;
@@ -20,6 +20,8 @@ export type Track = {
   exact?: boolean;
   /** Why there is nothing to show. */
   missing?: (figures: Figures, view: View) => string | undefined;
+  /** The figure alone, for a list. */
+  brief: (figures: Figures, view: View) => string;
   /** The poster in one sentence. */
   says: (figures: Figures, view: View) => string;
   rows: (figures: Figures, view: View) => Row[];
@@ -43,10 +45,11 @@ const gapDays = (gap: { from: number; to: number }) => (gap.to - gap.from) / 100
 export const tracks: Record<TrackId, Track> = {
   total: {
     title: () => t("The whole tape"),
-    means: () => t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out."),
+    means: (figures) => (figures.bars.size < 1 ? t("Every message in this period, from the first at the left to the last at the right. Notices such as “Ada joined” are left out.") : t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out.")),
     colour: "tomato",
     at: (figures) => figures.last,
     exact: true,
+    brief: (figures) => say.number(figures.total),
     says: (figures) => plural(figures.total, "{number} message", "{number} messages", { number: say.number(figures.total) }),
     rows: (figures) => [
       { name: t("Messages"), value: say.number(figures.total) },
@@ -63,6 +66,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "butter",
     at: (figures) => dayOf(figures.hour.at),
     exact: true,
+    brief: (figures) => say.clock(figures.hour.at),
     says: (figures) => plural(figures.hour.total, "{time}: {number} message in sixty minutes", "{time}: {number} messages in sixty minutes", { time: say.clock(figures.hour.at), number: say.number(figures.hour.total) }),
     rows: (figures, view) => [
       ...(view.dates ? [{ name: t("Day"), value: say.date(dayOf(figures.hour.at), true) }] : []),
@@ -78,6 +82,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "navy",
     at: (figures) => figures.day.day,
     exact: true,
+    brief: (figures) => say.number(figures.day.total),
     says: (figures) => plural(figures.day.total, "{number} message in a single day", "{number} messages in a single day", { number: say.number(figures.day.total) }),
     rows: (figures, view) => {
       const list = figures.perDay
@@ -98,6 +103,7 @@ export const tracks: Record<TrackId, Track> = {
     at: (figures) => (figures.silences[0] ? Math.floor((dayOf(figures.silences[0].from) + dayOf(figures.silences[0].to)) / 2) : figures.first),
     exact: true,
     missing: (figures) => (figures.silences[0] && gapDays(figures.silences[0]) >= 86_400 ? undefined : t("There was never a whole day of silence.")),
+    brief: (figures) => say.length(gapDays(figures.silences[0])),
     says: (figures) => t("{time} without a word", { time: say.length(gapDays(figures.silences[0])) }),
     rows: (figures, view) =>
       share(
@@ -112,6 +118,7 @@ export const tracks: Record<TrackId, Track> = {
     at: (figures) => (figures.streaks[0] ? figures.streaks[0].first + figures.streaks[0].days - 1 : figures.first),
     exact: true,
     missing: (figures) => ((figures.streaks[0]?.days ?? 0) > 1 ? undefined : t("There were never two days in a row.")),
+    brief: (figures) => plural(figures.streaks[0].days, "{number} day", "{number} days", { number: say.number(figures.streaks[0].days) }),
     says: (figures) => plural(figures.streaks[0].days, "{number} day in a row", "{number} days in a row", { number: say.number(figures.streaks[0].days) }),
     rows: (figures, view) =>
       share(
@@ -125,6 +132,10 @@ export const tracks: Record<TrackId, Track> = {
     colour: "sky",
     at: (figures) => figures.places.first,
     missing: (figures) => alone(figures) ?? (figures.people.length === 2 ? (figures.people.some((one) => one.reply >= 0) ? undefined : t("There were too few answers.")) : figures.people.some((one) => one.firsts) ? undefined : t("There were too few answers.")),
+    brief: (figures) => {
+      if (figures.people.length === 2) return say.shortLength(Math.min(...figures.people.filter((one) => one.reply >= 0).map((one) => one.reply)));
+      return say.percent(Math.max(...figures.people.map((one) => one.firsts)), figures.people.reduce((sum, one) => sum + one.firsts, 0));
+    },
     says: (figures, view) => {
       if (figures.people.length === 2) {
         const [quick] = figures.people.filter((one) => one.reply >= 0).sort((a, b) => a.reply - b.reply);
@@ -141,6 +152,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "tomato",
     at: (figures) => figures.places.starter,
     missing: alone,
+    brief: (figures) => say.number(Math.max(...figures.people.map((one) => one.starts))),
     says: (figures, view) => {
       const [best] = [...figures.people].sort((a, b) => b.starts - a.starts);
       return plural(best.starts, "{name} opened {number} of {total} conversations", "{name} opened {number} of {total} conversations", { number: say.number(best.starts), name: person(figures, view, best.id), total: say.number(figures.conversations) });
@@ -153,6 +165,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "white",
     at: (figures) => figures.places.share,
     missing: alone,
+    brief: (figures) => say.percent(figures.people[0].messages, figures.total),
     says: (figures, view) => t("{name} wrote {share} of all messages", { name: person(figures, view, figures.people[0].id), share: say.percent(figures.people[0].messages, figures.total) }),
     rows: (figures, view) => people(figures, view, (one) => one.messages, (one) => `${say.number(one.messages)} (${say.percent(one.messages, figures.total)})`),
   },
@@ -161,6 +174,11 @@ export const tracks: Record<TrackId, Track> = {
     means: () => t("All messages by weekday and hour. The widest bar is the hour of the week at which most is written."),
     colour: "sky",
     at: (figures) => figures.places.week,
+    brief: (figures) => {
+      const cells = figures.week.flat();
+      const best = cells.indexOf(Math.max(...cells));
+      return `${say.weekday(Math.floor(best / 24), "short")} ${say.hour(best % 24)}`;
+    },
     says: (figures) => {
       const cells = figures.week.flat();
       const best = cells.indexOf(Math.max(...cells));
@@ -180,6 +198,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "navy",
     at: (figures) => figures.places.night,
     missing: (figures) => (figures.nights.total ? undefined : t("Nobody wrote between midnight and five.")),
+    brief: (figures) => say.number(figures.nights.total),
     says: (figures) => plural(figures.nights.total, "{number} message between midnight and five", "{number} messages between midnight and five", { number: say.number(figures.nights.total) }),
     rows: (figures, view) => people(figures, view, (one) => one.nights),
   },
@@ -189,6 +208,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "mint",
     at: (figures) => figures.places.emoji,
     missing: (figures) => (figures.emoji.total ? undefined : t("There are no emoji in this period.")),
+    brief: (figures) => figures.emoji.top[0][0],
     says: (figures) => `${figures.emoji.top[0][0]} × ${say.number(figures.emoji.top[0][1])}`,
     rows: (figures, view) => [
       ...share(
@@ -207,6 +227,7 @@ export const tracks: Record<TrackId, Track> = {
       return best ? Math.floor((best.first + best.last) / 2) : figures.first;
     },
     missing: (figures, view) => (!view.words ? t("Words are covered. Uncover them at the top to see this poster.") : figures.words.spans.length ? undefined : t("No word was used often enough.")),
+    brief: (figures, view) => (view.words ? figures.words.spans.reduce((most, span) => (span.messages > most.messages ? span : most)).word : ""),
     says: (figures) => {
       const best = figures.words.spans.reduce((most, span) => (span.messages > most.messages ? span : most));
       return `${say.span(best)}: ${best.word}`;
@@ -225,6 +246,7 @@ export const tracks: Record<TrackId, Track> = {
     colour: "butter",
     at: (figures) => figures.places.media,
     missing: (figures) => (figures.mediaTotal + figures.links.total ? undefined : t("Nothing but words was sent.")),
+    brief: (figures) => say.number(figures.mediaTotal + figures.links.total),
     says: (figures) => countOf("media", figures.mediaTotal),
     rows: (figures, view) => {
       const kinds = ([...mediaKinds, "link"] as const).map((kind) => ({ kind, count: kind === "link" ? figures.links.total : figures.media[kind as Exclude<Kind, "text"> & keyof Figures["media"]] })).filter((one) => one.count);
@@ -240,13 +262,18 @@ export const tracks: Record<TrackId, Track> = {
   },
   versus: {
     title: () => t("Two parts, side by side"),
-    means: () => t("The period cut in two and measured twice. Move the cut on the tape to compare other parts."),
+    means: () => t("Two stretches of the chat, each measured by itself. Stop the tape at any day and cut it there, or put two years next to each other."),
     colour: "tomato",
     at: (figures) => figures.parts?.[1].first ?? figures.first,
     exact: true,
     missing: (figures) => (figures.parts?.every((part) => part.total) ? undefined : t("One of the two parts has no messages.")),
+    brief: (figures) => {
+      const [one, two] = figures.parts ?? [];
+      const change = one && two && one.perDay ? two.perDay / one.perDay - 1 : 0;
+      return `${change < 0 ? "−" : "+"}${say.percent(Math.abs(change), 1)}`;
+    },
     says: (figures) => t("{first} and then {second} messages", { first: say.number(figures.parts?.[0].total ?? 0), second: say.number(figures.parts?.[1].total ?? 0) }),
-    rows: () => [],
+    rows: (figures, view) => (figures.parts ?? []).map((part, index) => ({ name: view.dates ? say.stretch(part, true) : index ? t("The second part") : t("The first part"), value: t("{number} a day", { number: say.number(part.perDay, 1) }) })),
   },
 };
 
@@ -259,15 +286,19 @@ export type Stop = { track: TrackId; place: number };
 export function stopsOf(figures: Figures, view: View, wanted: readonly TrackId[] = trackIds, apart = 4): Stop[] {
   const there = wanted.filter((id) => !tracks[id].missing?.(figures, view));
   const length = figures.perDay.length;
+  const grain = figures.bars.size;
+  const edge = grain / 2;
   const room = Math.min(apart, length / (there.length + 1));
   const placed: Stop[] = [];
   const free = (place: number) => placed.every((stop) => Math.abs(stop.place - place) >= room - 0.001);
   for (const track of [...there].sort((a, b) => Number(tracks[b].exact ?? false) - Number(tracks[a].exact ?? false))) {
-    const ideal = Math.min(length - 0.5, Math.max(0.5, tracks[track].at(figures) - figures.first + 0.5));
+    // On a tape of a few days the busiest hour stands at its hour.
+    const at = grain < 1 && track === "hour" ? figures.hour.at / DAY + 1 / 48 : tracks[track].at(figures) + 0.5;
+    const ideal = Math.min(length - edge, Math.max(edge, at - figures.first));
     let place = ideal;
-    const step = Math.max(0.5, Math.min(1, room / 2));
+    const step = Math.max(edge, Math.min(grain, room / 2));
     for (let away = step; !free(place) && away < length * 2; away += step) {
-      const sides = [ideal - away, ideal + away].filter((side) => side >= 0.5 && side <= length - 0.5);
+      const sides = [ideal - away, ideal + away].filter((side) => side >= edge && side <= length - edge);
       place = sides.find(free) ?? place;
     }
     placed.push({ track, place });

@@ -55,14 +55,15 @@ function withoutNotices(found: Found): Found {
   return { ...found, entries, notices: found.notices + found.entries.length - entries.length };
 }
 
-export function readDatedLines(source: string, order: Order): Found {
+export function readDatedLines(source: string, order: Order, progress?: (done: number) => void): Found {
   // Every line with a date, and what follows it up to the next one.
   const rows: { stamp: Stamp; line: string; more: string }[] = [];
   const shapes = new Map<string, number>();
   // A large file is walked, not split into a second array of strings.
-  for (const [line] of source.matchAll(/[^\n]+/g)) {
+  for (const { 0: line, index } of source.matchAll(/[^\n]+/g)) {
     const stamp = readStamp(line);
     if (stamp) {
+      if (progress && rows.length % 10_000 === 0) progress(index / source.length);
       shapes.set(stamp.shape, (shapes.get(stamp.shape) ?? 0) + 1);
       rows.push({ stamp, line, more: "" });
     } else if (rows.length && line.trim()) rows[rows.length - 1].more += `\n${line}`;

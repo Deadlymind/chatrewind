@@ -13,19 +13,28 @@ const height = 112;
 const middle = 66;
 const tall = 78;
 
-/** How wide a day is and how many days one bar stands for, so that a tape is long but never endless. */
-export function scaleOf(days: number): { day: number; bar: number } {
-  const day = Math.min(24, Math.max(1.2, 4400 / days));
-  return { day, bar: day >= 5 ? 1 : day * 7 >= 5 ? 7 : 30 };
+/** How wide a day is, and how many of the given bars are drawn as one, so that a tape is long but never endless. */
+export function scaleOf(days: number, size = 1): { day: number; bar: number } {
+  const day = Math.max(1.2, Math.min(24 / size, 4400 / days));
+  return { day, bar: day * size >= 5 ? 1 : day * 7 >= 5 ? 7 : 30 };
+}
+
+/** What stands on the tape: months, or days and hours when there are few of them. */
+function marksOf(first: number, days: number, scale: number): { at: number; text: string }[] {
+  if (days >= 45) return monthsBetween(first, first + days - 1).map(({ day, month, year }, index) => ({ at: Math.max(0, day - first), text: `${say.month(day, "short")}${month === 0 || index === 0 ? ` ${year}` : ""}` }));
+  if (days >= 4) return Array.from({ length: days }, (_, index) => ({ at: index, text: say.shortDate(first + index) }));
+  const step = scale >= 1400 ? 1 : 3;
+  return Array.from({ length: Math.ceil((days * 24) / step) }, (_, index) => ({ at: (index * step) / 24, text: (index * step) % 24 ? say.hour((index * step) % 24) : say.shortDate(first + (index * step) / 24) }));
 }
 
 const boxes = (list: readonly (readonly [number, number, number, number])[]) => list.map(([x, y, w, h]) => `M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}v${h.toFixed(1)}h${(-w).toFixed(1)}z`).join("");
 
 type Props = {
   winder: Winder;
-  /** Day the tape begins with, counted from 1970, and the messages of each day. */
+  /** Day the tape begins with, counted from 1970, how many follow, and the messages in equal steps. */
   first: number;
-  perDay: readonly number[];
+  days: number;
+  bars: { size: number; counts: readonly number[] };
   splices: readonly Splice[];
   /** Days with a search hit. */
   hits?: ReadonlyMap<number, number>;
@@ -38,11 +47,10 @@ type Props = {
 };
 
 /** The window of the cassette: two reels, the tape between them, and the playhead in the middle. */
-export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut, onSpace }: Props) {
+export function TapeWindow({ winder, first, days, bars, splices, hits, describe, cut, onSpace }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const strip = useRef<SVGSVGElement>(null);
-  const days = perDay.length;
-  const { day: scale, bar } = scaleOf(days);
+  const { day: scale, bar } = scaleOf(days, bars.size);
   const width = days * scale;
   // The first picture is in the markup. After that the tape moves without React.
   const [start] = useState(winder.position);
@@ -52,12 +60,13 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
     speech.current = describe;
   });
 
-  const { waves, inks, months } = useMemo(() => {
+  const { waves, inks, marks } = useMemo(() => {
+    const { size: step, counts } = bars;
     const list: { x: number; w: number; count: number }[] = [];
-    for (let from = 0; from < days; from += bar) {
+    for (let from = 0; from < counts.length; from += bar) {
       let count = 0;
-      for (let at = from; at < Math.min(days, from + bar); at += 1) count += perDay[at];
-      list.push({ x: from * scale, w: Math.min(bar, days - from) * scale, count });
+      for (let at = from; at < Math.min(counts.length, from + bar); at += 1) count += counts[at];
+      list.push({ x: from * step * scale, w: Math.min(bar, counts.length - from) * step * scale, count });
     }
     // Measured against a loud day, not the loudest, or the others would vanish.
     const loud = Math.max(1, [...list].sort((a, b) => a.count - b.count)[Math.floor(list.length * 0.98)]?.count ?? 1);
@@ -69,11 +78,16 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
       const from = place * scale - 14;
       return { place, colour, from, d: boxes(shapes.filter(([x, , w]) => x + w / 2 > from && x + w / 2 < from + 28)) };
     });
-    const names = monthsBetween(first, first + days - 1)
-      .map((one) => ({ ...one, x: Math.max(0, one.day - first) * scale }))
-      .filter((one, index, all) => index === all.length - 1 || all[index + 1].x - one.x > (scale < 2.4 ? 60 : 40));
-    return { waves: boxes(shapes), inks: covered, months: names };
-  }, [perDay, days, bar, scale, splices, first]);
+    // A name that would run into the next one is left out, together with its line.
+    let free = 0;
+    const names = marksOf(first, days, scale).flatMap(({ at, text }) => {
+      const x = at * scale;
+      if (x < free) return [];
+      free = x + 22 + text.length * 8;
+      return [{ x, text }];
+    });
+    return { waves: boxes(shapes), inks: covered, marks: names };
+  }, [bars, days, bar, scale, splices, first]);
 
   useEffect(() => {
     const element = root.current;
@@ -84,6 +98,7 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
       hub: reel.querySelector("[data-hub]"),
       rings: [...reel.querySelectorAll("[data-ring]")].map((ring) => ({ ring, at: Number(ring.getAttribute("data-ring")) })),
     }));
+    const sign = element.querySelector(".playhead b");
     let spoken = -1;
     const place = (position: number) => {
       strip.current?.style.setProperty("transform", `translate3d(${(-position * scale).toFixed(2)}px,0,0)`);
@@ -97,13 +112,14 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
       const today = Math.floor(position);
       if (today !== spoken) {
         spoken = today;
+        if (sign) sign.textContent = say.date(first + today, true);
         element.setAttribute("aria-valuenow", String(today + 1));
         element.setAttribute("aria-valuetext", speech.current(position));
       }
     };
     place(winder.position);
     return winder.watch(place);
-  }, [winder, days, scale, splices]);
+  }, [winder, first, days, scale, splices]);
 
   // Sideways on a touchpad moves the tape and not the page.
   useEffect(() => {
@@ -148,17 +164,17 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
     if (!hand) return;
     const box = event.currentTarget.getBoundingClientRect();
     // A tap winds to the place that was tapped.
-    if (!hand.moved) winder.wind(winder.settling(winder.position + (event.clientX - box.left - box.width / 2) / scale, 16 / scale));
+    if (!hand.moved) winder.wind(winder.settling(winder.position + (event.clientX - box.left - box.width / 2) / scale, 16 / scale / winder.grain));
     else winder.release(event.timeStamp - hand.at > 90 ? 0 : hand.speed);
   };
   const press = (event: ReactKeys<HTMLDivElement>) => {
     const here = winder.position;
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key] as 1 | -1 | undefined;
     let next: number | undefined;
-    if (by) next = event.shiftKey ? winder.settling(Math.floor(here) + 0.5 + by, 0.1) : winder.beside(by);
-    else if (event.key === "PageDown" || event.key === "PageUp") next = winder.settling(here + (event.key === "PageUp" ? 30 : -30), 3);
-    else if (event.key === "Home") next = 0.5;
-    else if (event.key === "End") next = days - 0.5;
+    if (by) next = event.shiftKey ? winder.settling(here + by * winder.grain, 0.1) : winder.beside(by);
+    else if (event.key === "PageDown" || event.key === "PageUp") next = winder.settling(here + (event.key === "PageUp" ? 30 : -30) * winder.grain, 3);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = days;
     else if (event.key === " ") {
       event.preventDefault();
       if (onSpace) onSpace();
@@ -190,12 +206,12 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
     >
       <svg ref={strip} className="strip" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ transform: `translate3d(${(-start * scale).toFixed(2)}px,0,0)` }}>
         <rect className="strip-tape" width={width} height={height} />
-        {months.map(({ day, month, x, year }) => (
-          <text key={day} x={x + 6} y="20" className="strip-month">
-            {month === 0 || day <= first ? `${say.month(day, "short")} ${year}` : say.month(day, "short")}
+        {marks.map(({ x, text }) => (
+          <text key={x} x={x + 6} y="20" className="strip-month">
+            {text}
           </text>
         ))}
-        <path className="strip-ticks" d={months.map(({ x }) => `M${(x + 0.75).toFixed(1)} 6v${height - 12}`).join("")} />
+        <path className="strip-ticks" d={marks.map(({ x }) => `M${(x + 0.75).toFixed(1)} 6v${height - 12}`).join("")} />
         <path className="strip-waves" d={waves} />
         {inks.map(({ place, colour, from, d }) => (
           <g key={place}>
@@ -214,7 +230,9 @@ export function TapeWindow({ winder, first, perDay, splices, hits, describe, cut
       </svg>
       <Reel side="left" part={start / days} rings={rings("left")} />
       <Reel side="right" part={1 - start / days} rings={rings("right")} />
-      <span className="playhead" aria-hidden="true" />
+      <span className="playhead" aria-hidden="true">
+        <b>{say.date(first + Math.min(days - 1, Math.floor(start)), true)}</b>
+      </span>
     </div>
   );
 }

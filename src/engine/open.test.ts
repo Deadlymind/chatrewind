@@ -1,0 +1,230 @@
+import { describe, expect, test } from "vitest";
+import { assemble, openFiles, type OpenOptions, readText, titleOf } from "./open";
+import { type Chat, ReadError } from "./types";
+import { listZip, makeZip, openPart } from "./zip";
+
+const auto: OpenOptions = { order: "auto" };
+function open(text: string, name = "chat.txt", options = auto): Chat {
+  const found = readText(name, text, options);
+  if ("choices" in found) throw new Error("asked for a chat");
+  return assemble([found]);
+}
+/** The first five columns of every message: when, who, what kind, and what was said. */
+const lines = (chat: Chat) => chat.messages.map(({ at, who, kind, text }) => [new Date(at).toISOString().slice(0, 16), chat.people[who], kind, text]);
+const problem = (work: () => unknown): ReadError => {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof ReadError) return error;
+    throw error;
+  }
+  throw new Error("nothing went wrong");
+};
+
+describe("WhatsApp", () => {
+  test("reads Android lines, messages of several lines, and finds that the month comes first", () => {
+    const chat = open("12/30/24, 11:05 PM - A: hello\nworld\n12/31/24, 1:03 AM - B: hello 👩‍💻\n1/1/25, 9:05 AM - A: hi", "WhatsApp Chat with Hiking Club.txt");
+    expect(lines(chat)).toEqual([
+      ["2024-12-30T23:05", "A", "text", "hello\nworld"],
+      ["2024-12-31T01:03", "B", "text", "hello 👩‍💻"],
+      ["2025-01-01T09:05", "A", "text", "hi"],
+    ]);
+    expect([chat.title, chat.source, chat.order, chat.sure]).toEqual(["Hiking Club", "whatsapp", "mdy", true]);
+  });
+
+  test("reads iPhone lines and leaves out what the app itself wrote", () => {
+    const chat = open("[23.09.2025, 02:15:12] Jo: hello\n[24.09.2025, 12:10:00] Jo left\n[25.09.2025, 12:03:00] Sal: ok", "_chat.txt");
+    expect(lines(chat)).toEqual([
+      ["2025-09-23T02:15", "Jo", "text", "hello"],
+      ["2025-09-25T12:03", "Sal", "text", "ok"],
+    ]);
+    expect([chat.notices, chat.title]).toEqual([1, ""]);
+  });
+
+  test("skips days and hours that do not exist", () => {
+    const chat = open(["35/1/25, 12:03 - X: invalid", "29/2/25, 12:03 - X: invalid", "28/10/25, 13:00 pm - X: invalid", "10/28/25, 09:00 - Ada: hello"].join("\r"));
+    expect([chat.skipped, chat.order, chat.messages.length]).toEqual([3, "mdy", 1]);
+  });
+
+  test("reads Arabic digits and the signs for morning and evening", () => {
+    const chat = open("٣١/١٢/٢٠٢٤، ١١:٠٠ م - علي: سلام\n[2025-1-1, 12:00 a.m.] Sam: hello");
+    expect(lines(chat)).toEqual([
+      ["2024-12-31T23:00", "علي", "text", "سلام"],
+      ["2025-01-01T00:00", "Sam", "text", "hello"],
+    ]);
+  });
+
+  test.each([
+    ["Indonesian", "13/03/25 09.10 - Sari: pagi", "2025-03-13T09:10", "Sari"],
+    ["Danish", "13.03.2025 kl. 09.10 - Mie: godmorgen", "2025-03-13T09:10", "Mie"],
+    ["Vietnamese", "14:07, 13/3/25 - Bình: ơi", "2025-03-13T14:07", "Bình"],
+    ["Korean", "2025. 3. 13. 오후 9:05 - 지은: 응", "2025-03-13T21:05", "지은"],
+    ["Chinese", "2025/3/13 下午9:05 - 小红: 早", "2025-03-13T21:05", "小红"],
+    ["Hindi", "१३/०३/२५, ९:०५ pm - सीता: हाँ", "2025-03-13T21:05", "सीता"],
+    ["French", "13/03/2025 à 09:10 - Luc: salut", "2025-03-13T09:10", "Luc"],
+    ["Spanish", "13/3/25, 9:05 p. m. - Luis: hola", "2025-03-13T21:05", "Luis"],
+  ])("reads the way %s phones write a time", (_, line, at, name) => {
+    expect(lines(open(line))[0].slice(0, 2)).toEqual([at, name]);
+  });
+
+  test("tells attachments from words", () => {
+    const chat = open("13/3/25, 9:05 - Luis: IMG-20250313-WA0001.jpg (file attached)\n13/3/25, 9:06 - Luis: <Media omitted>\n[13.03.25, 14:06:01] Uwe: \u200eBild weggelassen\n13/3/25, 15:00 - Luis: This message was deleted");
+    expect(chat.messages.map(({ kind, text }) => [kind, text])).toEqual([
+      ["photo", ""],
+      ["media", ""],
+      ["photo", ""],
+      ["deleted", ""],
+    ]);
+  });
+
+  test("does as it is told when somebody says which number is the month", () => {
+    const text = "1/2/25, 09:00 - A: one\n1/3/25, 09:00 - A: two";
+    expect(open(text).sure).toBe(false);
+    expect(lines(open(text, "a.txt", { order: "mdy" }))[0][0]).toBe("2025-01-02T09:00");
+    expect(lines(open(text, "a.txt", { order: "dmy" }))[0][0]).toBe("2025-02-01T09:00");
+  });
+});
+
+describe("other apps", () => {
+  test("Telegram: one chat, formatted text, stickers, notices", () => {
+    const chat = open(
+      JSON.stringify({
+        name: "Hikers",
+        type: "private_group",
+        messages: [
+          { id: 1, type: "service", date: "2025-03-12T14:00:00", actor: "Ada", actor_id: "user1", action: "create_group" },
+          { id: 2, type: "message", date: "2025-03-12T14:05:00", from: "Ada", from_id: "user1", text: ["hello ", { type: "bold", text: "you" }] },
+          { id: 3, type: "message", date: "2025-03-12T14:06:00", from: "Bob", from_id: "user2", media_type: "sticker", file: "x.webp", text: "" },
+        ],
+      }),
+      "result.json",
+    );
+    expect([chat.title, chat.source, chat.notices]).toEqual(["Hikers", "telegram", 1]);
+    expect(lines(chat)).toEqual([
+      ["2025-03-12T14:05", "Ada", "text", "hello you"],
+      ["2025-03-12T14:06", "Bob", "sticker", ""],
+    ]);
+  });
+
+  test("Telegram: a whole account asks which chat is meant", () => {
+    const message = { id: 2, type: "message", date: "2025-03-12T14:05:00", from: "Ada", from_id: "user1", text: "x" };
+    const account = JSON.stringify({
+      chats: {
+        list: [
+          { name: "Hikers", type: "private_group", messages: [message] },
+          { name: "Bakers", type: "private_group", messages: [message, { ...message, id: 3, text: "y" }] },
+        ],
+      },
+    });
+    expect(readText("result.json", account, auto)).toEqual({
+      choices: [
+        { title: "Hikers", count: 1 },
+        { title: "Bakers", count: 2 },
+      ],
+    });
+    expect(open(account, "result.json", { order: "auto", pick: 1 }).title).toBe("Bakers");
+  });
+
+  test("Messenger: mends the broken letters of the export", () => {
+    const chat = open(JSON.stringify({ participants: [{ name: "ZoÃ©" }], title: "Les ZoÃ©s", messages: [{ sender_name: "ZoÃ©", timestamp_ms: 1_741_788_300_000, content: "Ã§a va" }] }), "message_1.json");
+    expect([chat.title, chat.source, chat.people[0], chat.messages[0].text]).toEqual(["Les Zoés", "meta", "Zoé", "ça va"]);
+  });
+
+  test("LINE: takes the day from the line above", () => {
+    const chat = open('[LINE] Chat history with Mia\nSaved on: 2025/03/12 14:05\n\n2025/03/12(Wed)\n14:05\tMia\thello\n14:06\tYou\t"two\nlines"\n14:07\tMia\t[Sticker]\n2025.03.13 Thursday\n09:10\tYou\tmorning', "[LINE] Chat history with Mia.txt");
+    expect([chat.source, chat.title]).toEqual(["line", "Mia"]);
+    expect(lines(chat)).toEqual([
+      ["2025-03-12T14:05", "Mia", "text", "hello"],
+      ["2025-03-12T14:06", "You", "text", "two\nlines"],
+      ["2025-03-12T14:07", "Mia", "sticker", ""],
+      ["2025-03-13T09:10", "You", "text", "morning"],
+    ]);
+  });
+
+  test("KakaoTalk: reads the day from its separator", () => {
+    const chat = open("산악회 님과 카카오톡 대화\n저장한 날짜 : 2025-03-12 14:05:00\n\n--------------- 2025년 3월 12일 수요일 ---------------\n[민수] [오후 2:05] 안녕\n--------------- 2025년 3월 13일 목요일 ---------------\n[민수] [오전 9:05] 좋은 아침", "kakao.txt");
+    expect(chat.source).toBe("kakao");
+    expect(lines(chat).map(([at]) => at)).toEqual(["2025-03-12T14:05", "2025-03-13T09:05"]);
+  });
+
+  test("Signal: reads blocks with a heading for each message", () => {
+    const chat = open("From: Ada (+49 151 000)\nType: incoming\nSent: Wed, 12 Mar 2025 14:05:00 +0100\nReceived: Wed, 12 Mar 2025 14:05:01 +0100\n\nhello\nworld\n\nFrom: You\nSent: Wed, 12 Mar 2025 15:05:00 +0100\nAttachment: a.jpg (image/jpeg, 12 bytes)\n", "signal.txt");
+    expect(chat.source).toBe("signal");
+    expect(chat.messages.map(({ text, kind }) => [text, kind])).toEqual([
+      ["hello\nworld", "text"],
+      ["", "photo"],
+    ]);
+  });
+});
+
+describe("tables", () => {
+  const rows = 'Date,Time,From,Message\n12/03/2025,14:05,Ada,"hello, world"\n13/03/2025,09:05,Bob,hi there you\n13/03/2025,09:06,Ada,"and ""so"" on it goes"';
+  test("finds the columns by their heading and by what stands in them", () => {
+    const chat = open(rows, "table.csv");
+    expect(chat.columns?.roles).toEqual(["date", "time", "name", "text"]);
+    expect(lines(chat)[2]).toEqual(["2025-03-13T09:06", "Ada", "text", 'and "so" on it goes']);
+    const plain = open("wann;wer;was\n2025-03-12T14:05:00;Ada;hallo zusammen, wie geht es\n2025-03-13T14:05:00;Bob;gut danke\n2025-03-14T14:05:00;Ada;schön das zu hören", "semi.csv");
+    expect(plain.columns?.roles).toEqual(["date", "name", "text"]);
+  });
+
+  test("lets somebody say which column is which", () => {
+    const chat = open(rows, "table.csv", { order: "auto", columns: ["date", "none", "text", "name"] });
+    expect(chat.messages[0].text).toBe("Ada");
+    expect(new Date(chat.messages[0].at).toISOString()).toBe("2025-03-12T00:00:00.000Z");
+  });
+
+  test("shows its columns when they are not clear", () => {
+    const found = problem(() => open("a,b,c\n1,2,3\n4,5,6\n7,8,9", "numbers.csv"));
+    expect(found.columns?.sample).toHaveLength(4);
+    expect(problem(() => open(rows, "table.csv", { order: "auto", columns: ["none", "none", "date", "text"] })).columns?.roles).toEqual(["none", "none", "date", "text"]);
+  });
+
+  test("reads a list of records", () => {
+    const chat = open(JSON.stringify({ meta: 1, items: [{ sent_at: 1_741_788_300, author: { name: "Ada" }, body: "hello there" }, { sent_at: 1_741_788_360, author: { name: "Bob" }, body: "general" }, { sent_at: 1_741_788_390, author: { name: "Ada" }, body: "nice" }] }), "records.json");
+    expect([chat.messages.length, chat.people]).toEqual([3, ["Ada", "Bob"]]);
+  });
+});
+
+describe("files", () => {
+  const chat = "[23.09.2025, 02:15:12] Jo: hello\n[25.09.2025, 12:03:00] Sal: ok";
+  const file = (name: string, ...parts: BlobPart[]) => new File(parts, name);
+
+  test("finds the chat inside a ZIP and calls it by the name of the ZIP", async () => {
+    const zip = await makeZip([
+      { name: "photo.jpg", blob: new Blob([new Uint8Array(5000)]) },
+      { name: "_chat.txt", blob: new Blob([chat]) },
+    ]);
+    const opened = await openFiles([file("WhatsApp Chat - Club.zip", zip)], auto);
+    expect("chat" in opened && [opened.chat.title, opened.chat.messages.length]).toEqual(["Club", 2]);
+  });
+
+  test("reads UTF-16", async () => {
+    const bytes = Uint16Array.from([...`\ufeff${chat}`].map((letter) => letter.charCodeAt(0)));
+    const opened = await openFiles([file("a.txt", bytes)], auto);
+    expect("chat" in opened && opened.chat.people).toEqual(["Jo", "Sal"]);
+  });
+
+  test("counts once what stands in two exports of the same chat", async () => {
+    const opened = await openFiles([file("a.txt", chat), file("b.txt", `${chat}\n[26.09.2025, 12:03:00] Sal: more`)], auto);
+    expect("chat" in opened && opened.chat.messages.length).toBe(3);
+  });
+
+  test("says what is wrong", async () => {
+    expect(problem(() => open("text only")).text).toMatch(/No messages with a date/);
+    expect(problem(() => open('{"a": 1}', "a.json")).text).toMatch(/JSON/);
+    await expect(openFiles([file("a.txt")], auto)).rejects.toThrow(/empty/);
+    await expect(openFiles([file("a.zip", "PK\u0003\u0004 broken")], auto)).rejects.toThrow(/damaged/);
+    await expect(openFiles([file("a.zip", await makeZip([{ name: "a.jpg", blob: new Blob(["x"]) }]))], auto)).rejects.toThrow(/no chat text/);
+  });
+
+  test("writes a ZIP that can be read again", async () => {
+    const zip = await makeZip([{ name: "01 Größte Stille.png", blob: new Blob([Uint8Array.of(1, 2, 3)]) }]);
+    const parts = await listZip(zip);
+    expect(parts?.map(({ name, size }) => [name, size])).toEqual([["01 Größte Stille.png", 3]]);
+    expect([...new Uint8Array(await openPart(zip, (parts ?? [])[0]))]).toEqual([1, 2, 3]);
+  });
+
+  test("takes the name of the chat from the name of the file", () => {
+    expect(["WhatsApp Chat with Ada.txt", "Chat de WhatsApp con Ada.zip", "WhatsApp-Chat mit Ada.zip", "_chat.txt", "result.json", "Holiday.txt"].map(titleOf)).toEqual(["Ada", "Ada", "Ada", "", "", "Holiday"]);
+  });
+});

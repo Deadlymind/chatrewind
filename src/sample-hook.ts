@@ -5,9 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Reader } from "@/engine/client";
 import type { Contents } from "@/engine/protocol";
-import { askRealLetters } from "@/posters/print";
 import { useLocale } from "@/use-locale";
-import { middleOf, type Sample } from "./sample-days";
+import type { Sample } from "./sample-days";
 
 async function writeSample(): Promise<{ reader: Reader; contents: Contents }> {
   const [{ Reader }, { sampleFile }] = await Promise.all([import("@/engine/client"), import("@/sample-file")]);
@@ -34,12 +33,12 @@ export function useSample(english: Sample): { sample: Sample; language: string; 
   useEffect(() => {
     if (language === "en") return;
     let active = true;
-    askRealLetters();
     void (async () => {
       try {
         const { reader, contents } = await open();
         const days = { first: contents.first, last: contents.last };
-        const figures = await reader.ask("measure", { days, parts: { days, cut: middleOf(days) } });
+        const { halvesOf } = await import("@/engine/findings");
+        const figures = await reader.ask("measure", { days, sides: halvesOf(days) });
         if (active) setLocal({ language, sample: { contents, figures } });
       } catch {
         // The English sample stays.

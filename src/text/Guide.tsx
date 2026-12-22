@@ -5,6 +5,7 @@ import { rtl } from "@/i18n";
 import { Poster } from "@/posters/Poster";
 import { draw, type Look, trackIds } from "@/posters/scenes";
 import { tracks } from "@/posters/tracks";
+import { useLetters } from "@/posters/useLetters";
 import type { Sample } from "@/sample-days";
 import { useSample } from "@/sample-hook";
 
@@ -12,16 +13,16 @@ import { useSample } from "@/sample-hook";
 export function Guide({ english }: { english: Sample }) {
   const {
     sample: { figures },
-    language,
   } = useSample(english);
+  const letters = useLetters();
   const right = rtl();
   const notes = useMemo(() => {
     const look: Look = { format: "portrait", names: true, words: true, dates: true, nicknames: {}, signed: false, rtl: right };
     return trackIds
       .filter((id) => !tracks[id].missing?.(figures, look))
-      .map((id) => ({ id, title: tracks[id].title(figures), means: tracks[id].means(), says: tracks[id].says(figures, look), scene: draw(id, figures, look, tracks[id].colour) }));
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the texts change with the language
-  }, [figures, right, language]);
+      .map((id) => ({ id, title: tracks[id].title(figures), means: tracks[id].means(figures), says: tracks[id].says(figures, look), scene: draw(id, figures, look, tracks[id].colour) }));
+    // biome-ignore lint/correctness/useExhaustiveDependencies: another language or a late font changes the lines on the posters
+  }, [figures, right, letters]);
   return (
     <article className="text-page">
       <header className="text-head">
@@ -67,7 +68,7 @@ export function Guide({ english }: { english: Sample }) {
           </div>
         </dl>
       </section>
-      <section className="text-section getting">
+      <section className="text-section getting" id="sources">
         <div>
           <h2>Getting a chat out of its app</h2>
           <a className="key main large" href="/editor/">
