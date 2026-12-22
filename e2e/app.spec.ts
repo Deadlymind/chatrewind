@@ -30,7 +30,10 @@ const row = (page: Page, track: string) => page.locator(`.order li[data-track="$
 const current = (page: Page) => page.locator(".order li[aria-current]");
 const bytes = async (download: Download) => readFileSync(await download.path());
 async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: string; data: Buffer }> {
-  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  const coming = page.waitForEvent("download").catch(async ({ message }: Error) => {
+    throw new Error(`${message}\nThe page says: ${(await page.locator(".save-keys, .k-toast").allInnerTexts()).join(" | ")}`);
+  });
+  const [download] = await Promise.all([coming, act()]);
   return { name: download.suggestedFilename(), data: await bytes(download) };
 }
 async function openChat(page: Page, file: ChatFile, button = "Open a chat") {
@@ -213,6 +216,17 @@ test.describe("the workspace", () => {
     await page.getByRole("button", { name: "Square" }).click();
     await run("Undo");
     await expect(page.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a poster is saved even when the browser puts off packing it", async ({ page }) => {
+    // Chrome waits until the page has nothing else to do, which can take seconds.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.toBlob = () => undefined;
+    });
+    await page.goto("/editor/");
+    await settle(page, 600);
+    const { name, data } = await saved(page, () => page.getByRole("button", { name: "Save this poster" }).click());
+    expect([name, data.readUInt32BE(16), data.readUInt32BE(20), data.subarray(-8, -4).toString("latin1")]).toEqual(["The whole tape.png", 1080, 1350, "IEND"]);
   });
 
   test("all posters are saved as one ZIP, numbered in their order", async ({ page }) => {
@@ -835,10 +849,14 @@ test.describe("while the page is still arriving", () => {
       const places = async () => {
         await page.goto("/");
         await page.waitForTimeout(200);
-        return Promise.all([".hero h1", ".hero-actions"].map(async (query) => Math.round((await page.locator(query).boundingBox())?.y ?? -1)));
+        return Promise.all([".hero h1", ".hero-actions"].map(async (query) => (await page.locator(query).boundingBox())?.y ?? -1));
       };
       const whole = await places();
-      for (until of ['<div class="stage"', '<div class="hero-panel"', '<div class="window"']) expect(await places(), until).toEqual(whole);
+      for (until of ['<div class="stage"', '<div class="hero-panel"', '<div class="window"']) {
+        const [title, actions] = await places();
+        expect(Math.abs(title - whole[0]), `the headline before ${until}`).toBeLessThan(1);
+        expect(Math.abs(actions - whole[1]), `the keys before ${until}`).toBeLessThan(1);
+      }
     });
 });
 
