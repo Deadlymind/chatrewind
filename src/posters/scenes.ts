@@ -87,7 +87,7 @@ function foot(sheet: Sheet, figures: Figures, look: Look, scheme: Scheme, mark?:
     }),
     scheme.bars,
   );
-  if (look.signed) sheet.shapes.push({ s: "text", x: 1080 - edge, y: top + height / 2 + 10, text: "ChatRewind", size: 28, face: "text", weight: 700, fill: scheme.bars, anchor: "end" });
+  if (look.signed) sheet.fixed("ChatRewind", 1080 - edge, top + height / 2 + 10, { size: 28, weight: 700, fill: scheme.bars, anchor: "end" });
   return top;
 }
 
@@ -100,8 +100,11 @@ const total: Draw = (sheet, figures, look, scheme) => {
   const when = days === 1 ? say.date(figures.first, true) : t("{first} to {last}", { first: say.date(figures.first, true), last: say.date(figures.last, true) });
   y = sheet.lines(look.dates ? when : plural(days, "in {number} day", "in {number} days", { number: say.number(days) }), edge, y - 26, inner, 2, { size: 40, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme);
-  // One ray for each day, from the first at the left to the last at the right.
-  const rays = bundle(figures.bars.counts, 366);
+  // One ray for each day, from the first at the left to the last at the right. Of an evening only the
+  // part between the first and the last message is drawn, not the hours around it.
+  const { size: grain, counts } = figures.bars;
+  const said = counts.map((count, index) => (count ? index : -1)).filter((index) => index >= 0);
+  const rays = bundle(grain < 1 ? counts.slice(said[0], said[said.length - 1] + 1) : counts, 366);
   // Measured against a loud day, not the loudest: one wild Sunday must not flatten the year.
   const loud = Math.max(1, [...rays].sort((a, b) => a - b)[Math.floor(rays.length * 0.95)]);
   const hub = 150;
@@ -396,10 +399,10 @@ const week: Draw = (sheet, figures, look, scheme) => {
       else bars.push(bar);
     });
     const letters = say.weekday(weekday, "short");
-    sheet.shapes.push({ s: "text", x: middle, y: base + 46, text: letters, size: Math.min(34, fit(letters, column - 12, 34, "text", 700)), face: "text", weight: 700, fill: scheme.note, anchor: "middle" });
+    sheet.fixed(letters, middle, base + 46, { size: fit(letters, column - 12, 34, "text", 700), weight: 700, fill: scheme.note, anchor: "middle" });
   });
   sheet.boxes(bars, scheme.calm);
-  for (const at of [0, 6, 12, 18]) sheet.shapes.push({ s: "text", x: 22, y: top + at * step + step * 0.72, text: String(at), size: 26, face: "text", weight: 600, fill: scheme.note, anchor: "start" });
+  for (const at of [0, 6, 12, 18]) sheet.fixed(String(at), 22, top + at * step + step * 0.72, { size: 26, fill: scheme.note });
 };
 
 const star = (x: number, y: number, r: number): string => {
@@ -431,7 +434,7 @@ const night: Draw = (sheet, figures, look, scheme) => {
   sheet.path(stars.join(""), scheme.note);
   sheet.disc(moon.x, moon.y, moon.r, scheme.loud);
   sheet.disc(moon.x + cut * moon.r * 0.42, moon.y - moon.r * 0.18, bite, scheme.ground);
-  for (let at = 0; at <= 5; at += 1) sheet.shapes.push({ s: "text", x: edge + (inner * at) / 5, y: base - 22, text: say.hour(at), size: 28, face: "text", weight: 600, fill: scheme.note, anchor: at === 0 ? "start" : at === 5 ? "end" : "middle" });
+  for (let at = 0; at <= 5; at += 1) sheet.fixed(say.hour(at), edge + (inner * at) / 5, base - 22, { size: 28, fill: scheme.note, anchor: at === 0 ? "start" : at === 5 ? "end" : "middle" });
 };
 
 const words: Draw = (sheet, figures, look, scheme) => {
@@ -445,21 +448,23 @@ const words: Draw = (sheet, figures, look, scheme) => {
   y = sheet.lines(plural(best.messages, "{span}: in {number} message", "{span}: in {number} messages", { span: say.span(best), number: say.number(best.messages) }), edge, y + 40, inner, 2, { size: 44, fill: scheme.note });
   const base = foot(sheet, figures, look, scheme, best) - 26;
   const rest = spans.filter((span) => span !== best).slice(-12);
-  const columns = sheet.height > 1500 ? 1 : 2;
+  const columns = sheet.height > 1500 || rest.length < 6 ? 1 : 2;
   const rows = Math.ceil(rest.length / columns);
-  const step = Math.min(108, (base - y) / Math.max(1, rows));
+  const step = Math.min(columns === 1 ? 280 : 108, (base - y) / Math.max(1, rows));
   const width = (inner - (columns - 1) * 40) / columns;
   rest.forEach((span, index) => {
     const x = edge + Math.floor(index / rows) * (width + 40);
-    const line = y + (index % rows) * step + step * 0.7;
+    const line = y + (index % rows) * step + step * (step > 108 ? 0.62 : 0.7);
     const when = span.unit === "month" ? say.month(span.first, "short") : say.span(span);
-    const aside = span.unit === "month" ? 104 : span.unit === "quarter" ? 180 : 110;
-    sheet.text(when, x, line, { size: Math.min(34, fit(when, aside - 12, 34, "text", 600)), fill: scheme.note });
+    // The fewer there are, the larger they stand.
+    const grown = Math.min(1.5, Math.max(1, step / 130));
+    const aside = (span.unit === "month" ? 104 : span.unit === "quarter" ? 180 : 110) * grown;
+    sheet.text(when, x, line, { size: fit(when, aside - 12, 34 * grown, "text", 600), fill: scheme.note });
     if (!look.words) {
       sheet.path(torn(sheet.across(x + aside + 122), line - step * 0.2, 244, step * 0.6, index % 2 ? 1.2 : -1.2), paint.butter);
       return;
     }
-    const size = fit(span.word, width - aside, Math.min(columns === 1 ? 88 : 58, step * 0.72), "display");
+    const size = fit(span.word, width - aside, Math.min(columns === 1 ? 172 : 58, step * 0.72), "display");
     sheet.text(span.word, x + aside, line, { size, face: "display", fill: scheme.text, own: true });
   });
 };
@@ -476,11 +481,11 @@ const emoji: Draw = (sheet, figures, look, scheme) => {
   const room = base - y - shelf;
   const radius = Math.min(456, room * 0.5 - 4);
   sheet.disc(540, y + room / 2 - 8, radius, scheme.spot);
-  sheet.shapes.push({ s: "text", x: 540, y: y + room / 2 - 8 + radius * 0.5, text: mark, size: radius * 1.42, face: "emoji", weight: 400, fill: scheme.text, anchor: "middle" });
+  sheet.fixed(mark, 540, y + room / 2 - 8 + radius * 0.5, { size: radius * 1.42, face: "emoji", fill: scheme.text, anchor: "middle" });
   // The runners-up, each with its number below it, so that a long number has the whole column.
   row.forEach(([other, times], index) => {
     const x = edge + (inner * (index + 0.5)) / row.length;
-    sheet.shapes.push({ s: "text", x, y: base - shelf + 68, text: other, size: 66, face: "emoji", weight: 400, fill: scheme.text, anchor: "middle" });
+    sheet.fixed(other, x, base - shelf + 68, { size: 66, face: "emoji", fill: scheme.text, anchor: "middle" });
     const number = say.number(times);
     sheet.text(number, sheet.across(x), base - 46, { size: fit(number, inner / row.length - 20, 44, "figure"), face: "figure", fill: scheme.text, anchor: "middle" });
   });
@@ -587,8 +592,8 @@ const versus: Draw = (sheet, figures, look) => {
     const rows = Math.ceil(facts.length / 2);
     const room = end - y - rows * line;
     // A comma hangs below the line, and must not run into the facts.
-    const size = Math.min(room * 1.06, fit(say.number(part.total), inner, 330, "figure"));
-    sheet.figure(say.number(part.total), edge, y + Math.max(0, (room - size * 0.735) * 0.42), inner, size, ink);
+    const size = Math.min(room, fit(say.number(part.total), inner, 330, "figure"));
+    sheet.figure(say.number(part.total), edge, y + Math.max(0, (room - size * 0.735) * 0.55), inner, size, ink);
     facts.forEach((fact, at) => {
       sheet.text(fact, edge + (at % 2) * (inner / 2), end - (rows - 1 - Math.floor(at / 2)) * line, { size: Math.min(line * 0.74, fit(fact, inner / 2 - 36, 40, "text", 600)), fill: note, own: look.words && at === facts.length - 1 });
     });

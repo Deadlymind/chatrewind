@@ -272,8 +272,7 @@ export const tracks: Record<TrackId, Track> = {
     missing: (figures) => (figures.parts?.every((part) => part.total) ? undefined : t("One of the two parts has no messages.")),
     brief: (figures) => {
       const [one, two] = figures.parts ?? [];
-      const change = one && two && one.perDay ? two.perDay / one.perDay - 1 : 0;
-      return `${change < 0 ? "−" : "+"}${say.percent(Math.abs(change), 1)}`;
+      return say.change(one && two && one.perDay ? two.perDay / one.perDay - 1 : 0);
     },
     says: (figures) => t("{first} and then {second} messages", { first: say.number(figures.parts?.[0].total ?? 0), second: say.number(figures.parts?.[1].total ?? 0) }),
     rows: (figures, view) => (figures.parts ?? []).map((part, index) => ({ name: view.dates ? say.stretch(part, true) : index ? t("The second part") : t("The first part"), value: t("{number} a day", { number: say.number(part.perDay, 1) }) })),

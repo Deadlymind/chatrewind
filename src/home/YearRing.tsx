@@ -163,7 +163,6 @@ export function YearRing({ figures, reader }: { figures: Figures; reader: () => 
 
   const [one, two] = useMemo(() => [countDays(figures, figures.first, cut - 1), countDays(figures, cut, figures.last)], [figures, cut]);
   const full = parts.cut === cut ? parts.parts : undefined;
-  const change = one.perDay ? two.perDay / one.perDay - 1 : 0;
   return (
     <section className="year">
       <div className="year-words">
@@ -174,10 +173,7 @@ export function YearRing({ figures, reader }: { figures: Figures; reader: () => 
       <div className="ring-box">
         <DayRing figures={figures} cut={cut} onCut={setCut} />
         <p className="ring-change">
-          <strong data-user-content="">
-            {change >= 0 ? "+" : "−"}
-            {say.percent(Math.abs(change), 1)}
-          </strong>
+          <strong data-user-content="">{say.change(one.perDay ? two.perDay / one.perDay - 1 : 0)}</strong>
           <span>messages a day after the cut</span>
         </p>
       </div>

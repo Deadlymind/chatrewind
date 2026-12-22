@@ -11,6 +11,8 @@ const stay = 6;
 /** All posters one after the other, with nothing else on the screen. */
 export function Story({ posters, start, close }: { posters: readonly Shown[]; start: number; close: (last: number) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** Where a finger or the mouse was put down. */
+  const down = useRef(0);
   const bar = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState(start);
@@ -25,7 +27,16 @@ export function Story({ posters, start, close }: { posters: readonly Shown[]; st
     if (!element?.open) element?.showModal();
     // Space plays and pauses from the start.
     player.current?.focus();
-    return () => element?.close();
+    // Whoever leaves the full screen of the browser is done with the story as well.
+    const left = () => {
+      if (!document.fullscreenElement) element?.close();
+    };
+    document.addEventListener("fullscreenchange", left);
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      element?.close();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    };
   }, []);
 
   const go = useCallback(
@@ -66,6 +77,17 @@ export function Story({ posters, start, close }: { posters: readonly Shown[]; st
       style={{ background: poster.scene.ground }}
       data-light={["#E8412B", "#151937"].includes(poster.scene.ground) ? undefined : ""}
       onClose={() => close(at)}
+      onPointerDown={(event) => {
+        down.current = event.clientX;
+      }}
+      onPointerUp={(event) => {
+        const way = event.clientX - down.current;
+        if (Math.abs(way) > 40) go(at + (way < 0 ? 1 : -1));
+      }}
+      onClick={(event) => {
+        // A tap on the left third goes back, a tap anywhere else goes on.
+        if (event.target instanceof Element && !event.target.closest("button") && Math.abs(event.clientX - down.current) < 10) go(at + (event.clientX < window.innerWidth / 3 ? -1 : 1));
+      }}
       onKeyDown={(event) => {
         const step = { ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1, Home: -posters.length, End: posters.length }[event.key];
         if (step) {

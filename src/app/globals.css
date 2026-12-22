@@ -63,7 +63,8 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ko"], [lang="
   --display-weight: 900;
 }
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) {
-  --display: "Loadout Script", system-ui, sans-serif;
+  --display: "Loadout Script", var(--font-dela), system-ui, sans-serif;
+  --body: "Loadout Script", var(--font-suse), system-ui, sans-serif;
 }
 html[lang="zh"] {
   --display: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
@@ -237,9 +238,6 @@ summary {
 }
 .poster .p-text {
   font-family: var(--body);
-}
-html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .poster .p-text {
-  font-family: "Loadout Script", system-ui, sans-serif;
 }
 .poster .p-emoji {
   font-family: var(--emoji);

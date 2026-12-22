@@ -1,0 +1,71 @@
+<!--
+  The card for shared links. Tape, reels and poster are drawn by the app's own engine from the
+  year of the hiking club: its busiest hour under the playhead. Only figures, so that one
+  drawing serves every language.
+-->
+<style>
+  .card {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--tomato);
+    color: #ffffff;
+  }
+  .card > svg {
+    position: absolute;
+    inset: 0;
+    width: 1200px;
+    height: 630px;
+  }
+  /* Where writing runs from the right, poster and playhead stand on the left. */
+  [dir="rtl"] .card-move {
+    transform: translateX(-592px);
+  }
+  .card-figure {
+    font-family: var(--font-dela);
+    font-kerning: none;
+  }
+  .card-name {
+    position: absolute;
+    top: 50px;
+    inset-inline-start: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    direction: ltr;
+    font: 400 30px/1 var(--font-dela);
+  }
+  .card-name img {
+    width: 52px;
+    height: 52px;
+  }
+  .card-text {
+    position: absolute;
+    top: 128px;
+    inset-inline-start: 56px;
+    display: grid;
+    align-items: center;
+    width: 548px;
+    height: 310px;
+    font: var(--display-weight) 66px/1.06 var(--display);
+    text-wrap: balance;
+  }
+  .card-text:is(:lang(ru), :lang(uk), :lang(vi)) {
+    font-size: 54px;
+    line-height: 1.12;
+  }
+  .card-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-size: 62px;
+    line-height: 1.34;
+  }
+  .card-text:is(:lang(ja), :lang(zh), :lang(ko)) {
+    font-size: 60px;
+    line-height: 1.2;
+    word-break: auto-phrase;
+  }
+</style>
+<div class="card">
+  <svg viewBox="0 0 1200 630" aria-hidden="true"><clipPath id="card-window"><path d="M0 463h1200v168H0z"/></clipPath><g class="card-move"><rect x="648" y="176" width="300" height="290" fill="#8CCBFF"/><rect x="844" y="108" width="300" height="358" fill="#9FE3C1"/><g transform="translate(706 63.2) scale(0.3519)"><rect width="1080" height="1153" fill="#FFDF85"/><g transform="translate(0 -145)"><path d="M74 1309h5v10h-5zM81 1306h5v17h-5zM89 1308h5v13h-5zM97 1308h5v13h-5zM104 1306h5v17h-5zM112 1307h5v14h-5zM120 1307h5v15h-5zM127 1309h5v11h-5zM135 1305h5v19h-5zM143 1309h5v10h-5zM150 1307h5v14h-5zM158 1307h5v14h-5zM166 1308h5v12h-5zM173 1302h5v25h-5zM181 1309h5v10h-5zM189 1308h5v12h-5zM196 1309h5v10h-5zM204 1308h5v12h-5zM212 1305h5v18h-5zM219 1308h5v13h-5zM227 1305h5v18h-5zM235 1306h5v15h-5zM242 1305h5v17h-5zM250 1308h5v12h-5zM258 1307h5v15h-5zM265 1305h5v19h-5zM273 1307h5v14h-5zM281 1302h5v24h-5zM288 1309h5v11h-5zM296 1304h5v20h-5zM304 1307h5v14h-5zM311 1308h5v12h-5zM319 1306h5v15h-5zM327 1308h5v13h-5zM334 1309h5v11h-5zM342 1308h5v12h-5zM350 1308h5v13h-5zM357 1310h5v8h-5zM365 1309h5v9h-5zM373 1308h5v12h-5zM380 1307h5v14h-5zM388 1304h5v20h-5zM396 1309h5v10h-5zM403 1302h5v23h-5zM411 1309h5v11h-5zM419 1308h5v12h-5zM427 1310h5v9h-5zM434 1307h5v14h-5zM442 1308h5v11h-5zM450 1307h5v15h-5zM457 1305h5v17h-5zM465 1308h5v12h-5zM526 1307h5v14h-5zM534 1304h5v20h-5zM542 1309h5v10h-5zM549 1308h5v12h-5zM557 1310h5v8h-5zM565 1306h5v17h-5zM572 1309h5v10h-5zM580 1308h5v13h-5zM588 1306h5v15h-5zM595 1308h5v13h-5zM603 1307h5v14h-5zM611 1308h5v13h-5zM618 1305h5v19h-5zM626 1307h5v13h-5zM634 1306h5v15h-5zM641 1306h5v17h-5zM649 1306h5v15h-5zM657 1305h5v17h-5zM664 1308h5v12h-5zM672 1306h5v17h-5zM680 1308h5v12h-5zM687 1307h5v15h-5zM695 1305h5v18h-5zM703 1304h5v19h-5zM710 1304h5v19h-5zM718 1306h5v17h-5zM726 1293h5v43h-5zM733 1305h5v17h-5zM741 1304h5v21h-5zM749 1301h5v25h-5zM756 1305h5v18h-5zM764 1302h5v25h-5zM772 1306h5v16h-5zM779 1292h5v43h-5zM787 1307h5v14h-5zM795 1307h5v14h-5zM802 1310h5v7h-5zM810 1305h5v18h-5zM818 1304h5v20h-5zM825 1307h5v13h-5zM833 1306h5v17h-5zM841 1308h5v12h-5zM848 1309h5v10h-5zM856 1310h5v8h-5zM864 1311h5v7h-5zM871 1310h5v8h-5zM879 1309h5v9h-5zM887 1308h5v11h-5zM895 1309h5v10h-5zM902 1309h5v9h-5zM910 1310h5v8h-5zM918 1310h5v8h-5zM925 1308h5v12h-5zM933 1308h5v12h-5zM941 1308h5v13h-5zM948 1309h5v11h-5zM956 1309h5v11h-5zM964 1306h5v16h-5zM971 1308h5v13h-5zM979 1307h5v15h-5zM987 1309h5v10h-5zM994 1306h5v15h-5zM1002 1308h5v13h-5z" fill="#FFFFFF"/><path d="M38 1021h14v257h-14zM56 1021h14v257h-14zM74 1021h14v257h-14zM92 850h14v428h-14zM110 1021h14v257h-14zM128 1021h14v257h-14zM146 593h14v685h-14zM164 1192h14v86h-14zM218 1192h14v86h-14zM254 764h14v514h-14zM272 1192h14v86h-14zM290 1021h14v257h-14zM308 679h14v600h-14zM326 850h14v428h-14zM344 764h14v514h-14zM380 593h14v685h-14zM398 1107h14v171h-14zM416 1021h14v257h-14zM434 935h14v343h-14zM470 1192h14v86h-14zM506 764h14v514h-14zM524 1192h14v86h-14zM542 1107h14v171h-14zM560 679h14v600h-14zM596 1107h14v171h-14zM614 935h14v343h-14zM650 1192h14v86h-14zM686 1192h14v86h-14zM722 593h14v685h-14zM776 764h14v514h-14zM812 1192h14v86h-14zM830 679h14v600h-14zM848 1021h14v257h-14zM866 1192h14v86h-14zM902 679h14v600h-14zM920 1021h14v257h-14zM956 1107h14v171h-14zM974 1107h14v171h-14zM992 679h14v600h-14zM1028 764h14v514h-14zM1046 764h14v514h-14z" fill="#E8412B"/><text class="card-figure" x="72" y="408.8" font-size="258.7" fill="#E8412B">14:00</text></g></g></g><path d="M0 462h1200v168H0z" fill="#151937"/><g class="card-move"><g transform="translate(896 470) scale(1.14)"><rect x="-1000" width="2000" height="112" fill="#2c3368"/><path d="M-867.6 43.2h7.2v33.7h-7.2zM-843.6 38.3h7.2v43.3h-7.2zM-819.6 44.5h7.2v31h-7.2zM-807.6 49h7.2v21.9h-7.2zM-783.6 47.4h7.2v25.2h-7.2zM-771.6 43.2h7.2v33.7h-7.2zM-759.6 44.5h7.2v31h-7.2zM-747.6 28.5h7.2v63.1h-7.2zM-735.6 47.4h7.2v25.2h-7.2zM-723.6 49h7.2v21.9h-7.2zM-711.6 49h7.2v21.9h-7.2zM-699.6 38.3h7.2v43.3h-7.2zM-687.6 50.8h7.2v18.3h-7.2zM-675.6 45.9h7.2v28.2h-7.2zM-663.6 29.4h7.2v61.3h-7.2zM-651.6 45.9h7.2v28.2h-7.2zM-639.6 49h7.2v21.9h-7.2zM-627.6 44.5h7.2v31h-7.2zM-615.6 47.4h7.2v25.2h-7.2zM-603.6 41.9h7.2v36.2h-7.2zM-591.6 47.4h7.2v25.2h-7.2zM-579.6 34.1h7.2v51.8h-7.2zM-567.6 49h7.2v21.9h-7.2zM-555.6 43.2h7.2v33.7h-7.2zM-543.6 45.9h7.2v28.2h-7.2zM-531.6 44.5h7.2v31h-7.2zM-519.6 40.7h7.2v38.7h-7.2zM-507.6 39.5h7.2v41h-7.2zM-495.6 26.7h7.2v66.6h-7.2zM-483.6 40.7h7.2v38.7h-7.2zM-471.6 43.2h7.2v33.7h-7.2zM-459.6 47.4h7.2v25.2h-7.2zM-447.6 39.5h7.2v41h-7.2zM-435.6 38.3h7.2v43.3h-7.2zM-423.6 43.2h7.2v33.7h-7.2zM-411.6 30.3h7.2v59.4h-7.2zM-399.6 40.7h7.2v38.7h-7.2zM-387.6 44.5h7.2v31h-7.2zM-375.6 44.5h7.2v31h-7.2zM-363.6 39.5h7.2v41h-7.2zM-351.6 37.2h7.2v45.5h-7.2zM-339.6 43.2h7.2v33.7h-7.2zM-327.6 28.5h7.2v63.1h-7.2zM-315.6 41.9h7.2v36.2h-7.2zM-303.6 44.5h7.2v31h-7.2zM-291.6 47.4h7.2v25.2h-7.2zM-279.6 45.9h7.2v28.2h-7.2zM-267.6 37.2h7.2v45.5h-7.2zM-255.6 38.3h7.2v43.3h-7.2zM-243.6 39.5h7.2v41h-7.2zM-231.6 47.4h7.2v25.2h-7.2zM-219.6 47.4h7.2v25.2h-7.2zM-207.6 41.9h7.2v36.2h-7.2zM-195.6 41.9h7.2v36.2h-7.2zM-183.6 37.2h7.2v45.5h-7.2zM-171.6 44.5h7.2v31h-7.2zM-159.6 30.3h7.2v59.4h-7.2zM-147.6 43.2h7.2v33.7h-7.2zM-135.6 37.2h7.2v45.5h-7.2zM-123.6 40.7h7.2v38.7h-7.2zM-111.6 30.3h7.2v59.4h-7.2zM-99.6 32.2h7.2v55.7h-7.2zM-87.6 39.5h7.2v41h-7.2zM-75.6 31.2h7.2v57.6h-7.2zM-63.6 32.2h7.2v55.7h-7.2zM-51.6 35.1h7.2v49.7h-7.2zM-39.6 39.5h7.2v41h-7.2zM-27.6 40.7h7.2v38.7h-7.2zM-15.6 30.3h7.2v59.4h-7.2zM-3.6 21h7.2v78h-7.2zM8.4 21.8h7.2v76.4h-7.2zM20.4 30.3h7.2v59.4h-7.2zM32.4 45.9h7.2v28.2h-7.2zM44.4 37.2h7.2v45.5h-7.2zM56.4 39.5h7.2v41h-7.2zM68.4 30.3h7.2v59.4h-7.2zM80.4 25.9h7.2v68.3h-7.2zM92.4 21h7.2v78h-7.2zM104.4 21h7.2v78h-7.2zM116.4 35.1h7.2v49.7h-7.2zM128.4 39.5h7.2v41h-7.2zM140.4 32.2h7.2v55.7h-7.2zM152.4 37.2h7.2v45.5h-7.2zM164.4 38.3h7.2v43.3h-7.2zM176.4 21.8h7.2v76.4h-7.2zM188.4 21h7.2v78h-7.2zM200.4 37.2h7.2v45.5h-7.2zM212.4 40.7h7.2v38.7h-7.2zM224.4 38.3h7.2v43.3h-7.2zM236.4 35.1h7.2v49.7h-7.2zM248.4 34.1h7.2v51.8h-7.2zM260.4 21h7.2v78h-7.2zM272.4 44.5h7.2v31h-7.2zM284.4 41.9h7.2v36.2h-7.2zM296.4 40.7h7.2v38.7h-7.2zM308.4 40.7h7.2v38.7h-7.2zM320.4 49h7.2v21.9h-7.2zM332.4 40.7h7.2v38.7h-7.2zM344.4 50.8h7.2v18.3h-7.2zM368.4 49h7.2v21.9h-7.2zM380.4 40.7h7.2v38.7h-7.2zM392.4 37.2h7.2v45.5h-7.2zM404.4 33.1h7.2v53.7h-7.2zM416.4 31.2h7.2v57.6h-7.2zM428.4 25.9h7.2v68.3h-7.2zM440.4 41.9h7.2v36.2h-7.2zM452.4 38.3h7.2v43.3h-7.2zM464.4 41.9h7.2v36.2h-7.2zM476.4 52.9h7.2v14.3h-7.2zM488.4 35.1h7.2v49.7h-7.2zM500.4 40.7h7.2v38.7h-7.2zM512.4 38.3h7.2v43.3h-7.2zM524.4 41.9h7.2v36.2h-7.2zM536.4 41.9h7.2v36.2h-7.2zM572.4 45.9h7.2v28.2h-7.2zM584.4 43.2h7.2v33.7h-7.2zM608.4 47.4h7.2v25.2h-7.2zM620.4 50.8h7.2v18.3h-7.2zM656.4 45.9h7.2v28.2h-7.2zM680.4 47.4h7.2v25.2h-7.2zM692.4 50.8h7.2v18.3h-7.2zM704.4 45.9h7.2v28.2h-7.2zM728.4 47.4h7.2v25.2h-7.2zM740.4 50.8h7.2v18.3h-7.2zM752.4 44.5h7.2v31h-7.2zM764.4 44.5h7.2v31h-7.2zM776.4 49h7.2v21.9h-7.2zM788.4 49h7.2v21.9h-7.2zM800.4 47.4h7.2v25.2h-7.2zM812.4 47.4h7.2v25.2h-7.2zM836.4 45.9h7.2v28.2h-7.2zM860.4 47.4h7.2v25.2h-7.2z" fill="#fff"/><path d="M-679 0h28l-14 112h-28z" fill="#8CCBFF"/><path d="M-687.6 50.8h7.2v18.3h-7.2zM-675.6 45.9h7.2v28.2h-7.2zM-663.6 29.4h7.2v61.3h-7.2z" fill="#151937"/><path d="M-559 0h28l-14 112h-28z" fill="#E8412B"/><path d="M-567.6 49h7.2v21.9h-7.2zM-555.6 43.2h7.2v33.7h-7.2zM-543.6 45.9h7.2v28.2h-7.2z" fill="#FFFFFF"/><path d="M-7 0h28l-14 112h-28z" fill="#FFDF85"/><path d="M-15.6 30.3h7.2v59.4h-7.2zM-3.6 21h7.2v78h-7.2zM8.4 21.8h7.2v76.4h-7.2z" fill="#151937"/><path d="M257 0h28l-14 112h-28z" fill="#151937"/><path d="M248.4 34.1h7.2v51.8h-7.2zM260.4 21h7.2v78h-7.2zM272.4 44.5h7.2v31h-7.2z" fill="#FFFFFF"/><path d="M341 0h28l-14 112h-28z" fill="#9FE3C1"/><path d="M332.4 40.7h7.2v38.7h-7.2zM344.4 50.8h7.2v18.3h-7.2z" fill="#151937"/></g></g><g clip-path="url(#card-window)"><g transform="translate(96 546) scale(1.14)"><circle r="127.2" fill="#2c3368" stroke="#151937" stroke-width="6"/><circle r="61" fill="none" stroke="#8CCBFF" stroke-width="3.5"/><circle r="78" fill="none" stroke="#151937" stroke-width="3.5"/><circle r="94.7" fill="none" stroke="#9FE3C1" stroke-width="3.5"/><circle r="104.6" fill="none" stroke="#FFFFFF" stroke-width="3.5"/><circle r="113.8" fill="none" stroke="#8CCBFF" stroke-width="3.5"/><circle r="116.3" fill="none" stroke="#E8412B" stroke-width="3.5"/><circle r="127.2" fill="none" stroke="#FFDF85" stroke-width="3.5"/><circle r="37" fill="#fff"/><circle r="22" fill="#151937"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(14)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(74)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(134)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(194)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(254)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(314)"/></g><g transform="translate(1104 546) scale(1.14)"><circle r="88.1" fill="#2c3368" stroke="#151937" stroke-width="6"/><circle r="88.1" fill="none" stroke="#FFDF85" stroke-width="3.5"/><circle r="80.6" fill="none" stroke="#151937" stroke-width="3.5"/><circle r="78" fill="none" stroke="#9FE3C1" stroke-width="3.5"/><circle r="37" fill="#fff"/><circle r="22" fill="#151937"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(14)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(74)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(134)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(194)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(254)"/><rect x="-3.6" y="-24" width="7.2" height="9.5" fill="#fff" transform="rotate(314)"/></g></g><g class="card-move"><g transform="translate(896 462)"><path d="M-3.5 0h7v168h-7z" fill="#fff"/><path d="M-2 0h4v168h-4z" fill="#E8412B"/><path d="M-19 0h38v11L0 25l-19-14z" fill="#fff"/><path d="M-15 0h30v9L0 20l-15-11z" fill="#E8412B"/></g></g></svg>
+  <p class="card-name"><img src="/icon.svg" alt="" />{{name}}</p>
+  <p class="card-text" data-fit>{{text}}</p>
+</div>

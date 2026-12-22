@@ -66,7 +66,7 @@ export function Masks({ figures, letters }: { figures: Figures; letters: string 
           {words ? t("Cover the words") : t("Uncover the words")}
         </button>
         <p className="masks-count" role="status">
-          {t("To be read on these two posters: {names} names and {words} words from the chat.", seen)}
+          {t("{names} names and {words} words can be read", seen)}
         </p>
       </div>
       <figure className="printout" data-user-content="">

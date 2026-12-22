@@ -83,6 +83,13 @@ export class Sheet {
     return room;
   }
 
+  /** Digits, emoji and Latin letters that stay on their side of the paper in every language. */
+  fixed(text: string, x: number, y: number, { size, face = "text", weight = face === "text" ? 600 : 400, fill, anchor = "start" }: Omit<TextStyle, "turn" | "own">): void {
+    // Where writing runs to the left, a text that starts at x ends to the left of it.
+    const side: Anchor = !this.rtl || anchor === "middle" ? anchor : anchor === "start" ? "end" : "start";
+    this.shapes.push({ s: "text", x: short(x), y: short(y), text, size: short(size), face, weight, fill, anchor: side });
+  }
+
   /** Sentences in as many lines as they need, up to `count`. Returns the line below them. */
   lines(text: string, x: number, y: number, width: number, count: number, style: TextStyle, leading = 1.28): number {
     const { size, lines } = fitLines(text, width, style.size, count, style.face ?? "text", style.weight ?? (style.face && style.face !== "text" ? 400 : 600));

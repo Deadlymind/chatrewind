@@ -553,11 +553,35 @@ test.describe("on a phone", () => {
     await shoot(page, "app-phone-more");
     const all = await saved(page, () => page.locator(".menu").getByRole("button", { name: "Save all as ZIP" }).click());
     expect(all.name).toBe("Posters.zip");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Play in full screen" }).click();
-    await page.waitForTimeout(400);
-    await shoot(page, "app-phone-story");
     expect(problems).toEqual([]);
+  });
+
+  test("the story is leafed through with taps, a swipe and its keys", async ({ page }) => {
+    await page.goto("/editor/");
+    await settle(page, 600);
+    await page.getByRole("button", { name: "Play in full screen" }).click();
+    const story = page.getByRole("dialog", { name: "Posters in full screen" });
+    await expect(story.getByText("1 of 12")).toBeVisible();
+    await story.getByRole("button", { name: "Pause" }).tap();
+    await page.touchscreen.tap(300, 380);
+    await expect(story.getByText("2 of 12")).toBeVisible();
+    await page.touchscreen.tap(300, 380);
+    await expect(story.getByText("3 of 12")).toBeVisible();
+    await page.touchscreen.tap(60, 380);
+    await expect(story.getByText("2 of 12")).toBeVisible();
+    await swipe(page, [280, 400], [120, 404]);
+    await expect(story.getByText("3 of 12")).toBeVisible();
+    await shoot(page, "app-phone-story");
+    for (const name of ["Previous poster", "Next poster", "Play", "Close"]) {
+      const key = story.getByRole("button", { name });
+      await expect(key).toBeInViewport({ ratio: 1 });
+      const box = await key.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(44);
+    }
+    await story.getByRole("button", { name: "Next poster" }).tap();
+    await expect(story.getByText("4 of 12")).toBeVisible();
+    await story.getByRole("button", { name: "Close" }).tap();
+    await expect(story).toBeHidden();
   });
 
   test("buttons are large enough for a finger", async ({ page }) => {

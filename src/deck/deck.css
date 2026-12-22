@@ -85,7 +85,9 @@
   width: 4px;
   margin-left: -2px;
   background: var(--tomato);
-  box-shadow: 0 0 0 1.5px var(--window);
+  box-shadow:
+    0 0 0 1.5px #ffffff,
+    0 0 0 3px var(--window);
   pointer-events: none;
 }
 .playhead b {
@@ -100,16 +102,22 @@
   white-space: nowrap;
   translate: -50%;
 }
-.playhead::before {
+.playhead::before,
+.playhead::after {
   content: "";
   position: absolute;
   top: 0;
   left: 50%;
-  width: 26px;
-  height: 18px;
-  margin-left: -13px;
-  background: var(--tomato);
+  width: 32px;
+  height: 21px;
+  background: #ffffff;
   clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+  translate: -50%;
+}
+.playhead::after {
+  width: 26px;
+  height: 17px;
+  background: var(--tomato);
 }
 
 @media (max-width: 760px) {

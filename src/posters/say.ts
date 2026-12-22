@@ -1,7 +1,7 @@
 // Numbers, dates and lengths of time in the visitor's language. English is spelled out here,
 // because the build and the browser may know different versions of its rules.
 import { DAY } from "@/engine/clock";
-import { locale, plural, t } from "@/i18n";
+import { locale, plural, rtl, t } from "@/i18n";
 
 const longMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const longDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -73,6 +73,9 @@ export const weekday = (index: number, length: "long" | "short" = "long"): strin
 /** The hour as a clock shows it: 20:00. */
 export const hour = (value: number): string => `${String(value).padStart(2, "0")}:00`;
 export const clock = (at: number): string => new Date(at).toISOString().slice(11, 16);
+
+/** A change with its sign, which stays in front of the number where writing runs from the right. */
+export const change = (part: number): string => `${rtl() ? "\u200e" : ""}${part < 0 ? "−" : "+"}${percent(Math.abs(part), 1)}`;
 
 /** A length of time in its largest fitting unit. */
 export function length(seconds: number): string {

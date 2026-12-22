@@ -2,7 +2,7 @@
    between them, the inlay card on the left and the figures on the right. */
 .studio {
   display: grid;
-  grid-template: "label label label" auto "notes notes notes" auto "tabs stage figures" auto "list stage figures" minmax(0, 1fr) "list stage save" auto "tape tape tape" auto / clamp(300px, 22.6vw, 324px) minmax(0, 1fr) clamp(316px, 24.4vw, 356px);
+  grid-template: "label label label" auto "notes notes notes" auto "tabs stage figures" auto "list stage figures" minmax(0, 1fr) "list stage save" auto "tape tape tape" auto / 324px minmax(0, 1fr) clamp(332px, 24.4vw, 356px);
   height: calc(100svh - var(--top));
   min-height: 560px;
 }
@@ -54,7 +54,7 @@
 .label h1 {
   overflow: hidden;
   font-size: 25px;
-  line-height: 1.24;
+  line-height: 1.32;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -480,7 +480,7 @@
 }
 .figures-list > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
   gap: 4px 14px;
   padding-block: 7px 8px;
   border-bottom: 1px solid var(--line);
@@ -504,6 +504,8 @@
 .figures-list dd {
   margin: 0;
   font-weight: 650;
+  text-align: end;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .figures-keys {
@@ -697,7 +699,6 @@
   font-weight: 650;
   line-height: 1.15;
   text-align: start;
-  overflow-wrap: anywhere;
 }
 .formats button:hover {
   border-color: var(--edge);
@@ -772,6 +773,9 @@
   gap: 14px 8px;
   margin-top: 11px;
 }
+.save-all {
+  padding-inline: 12px;
+}
 .save-one {
   grid-column: 1 / -1;
   min-height: 52px;
@@ -807,6 +811,8 @@
 }
 .menu-item svg {
   flex: none;
+  width: 18px;
+  height: 18px;
 }
 .menu-part {
   min-width: 0;
@@ -946,6 +952,7 @@
 
 /* One poster after the other, on the whole screen, which takes its colour. */
 .story {
+  touch-action: pan-y pinch-zoom;
   width: 100vw;
   height: 100dvh;
   max-width: none;
@@ -1096,6 +1103,7 @@
 @media (max-width: 999px) {
   .studio :is(.formats, .colours) {
     grid-area: auto;
+    align-self: stretch;
     margin: 0;
   }
   .studio .formats {
@@ -1193,13 +1201,18 @@
     padding: 8px 16px 14px;
   }
   .label h1 {
-    font-size: 21px;
+    font-size: clamp(17px, 4.9vw, 21px);
   }
   .label-tools {
     display: contents;
   }
   .label-keys {
     grid-area: 1 / 2;
+  }
+  .label-open {
+    gap: 8px;
+    padding-inline: 13px;
+    font-size: 15px;
   }
   .label:not([data-sample]) .label-open {
     width: 46px;
@@ -1381,22 +1394,25 @@
     width: min(100vw, (100dvh - 104px) * var(--shape));
   }
   .story[open] {
-    grid-template-columns: 0 minmax(0, 1fr) 0;
+    grid-template: "bar" auto "poster" minmax(0, 1fr) "keys" auto / minmax(0, 1fr);
     justify-items: center;
   }
-  .story-side {
-    position: absolute;
-    top: 60px;
-    bottom: 80px;
-    width: 33%;
-    padding: 0 4px;
+  .story-bar {
+    justify-self: stretch;
   }
-  .story-side.before {
-    left: 0;
-    justify-items: start;
+  /* A tap on the poster leafs as well. The keys for it stand in the lower corners. */
+  .story-side:is(.before, .after) {
+    grid-area: keys;
+    justify-self: start;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 6px 16px 14px;
+    padding: 0;
+    border: 2px solid currentColor;
+    border-radius: 5px;
   }
   .story-side.after {
-    right: 0;
-    justify-items: end;
+    justify-self: end;
   }
 }

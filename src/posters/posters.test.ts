@@ -76,7 +76,8 @@ describe("nothing leaves the paper", () => {
   const inside = (scene: Scene) =>
     textsOf(scene).flatMap(({ text, x, y, size, face, weight, anchor }) => {
       const width = widthOf(text, face, weight) * size;
-      const left = anchor === "start" ? x : anchor === "middle" ? x - width / 2 : x - width;
+      // Where writing runs to the left, the start of a text is at its right.
+      const left = anchor === "middle" ? x - width / 2 : (anchor === "start") !== scene.rtl ? x : x - width;
       const gap = face === "figure" ? 40 : 14;
       return left < gap || left + width > scene.width - gap || y - size * 0.7 < 0 || y > scene.height ? [`${text} ${Math.round(left)} to ${Math.round(left + width)}, ${Math.round(y)}`] : [];
     });
@@ -121,7 +122,7 @@ describe("nothing leaves the paper", () => {
   });
   for (const [name, figures] of cases)
     test.each(Object.keys(formats) as Look["format"][])(`${name}, %s`, (format) => {
-      for (const view of [look, open]) {
+      for (const view of [look, open, { ...open, rtl: true }]) {
         const drawn = trackIds.filter((id) => !tracks[id].missing?.(figures, view)).map((id) => draw(id, figures, { ...view, format }, tracks[id].colour));
         expect([...drawn, drawDay(figures, { ...view, format }, figures.first)].flatMap(inside)).toEqual([]);
       }

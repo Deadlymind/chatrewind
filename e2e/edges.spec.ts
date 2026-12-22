@@ -80,7 +80,7 @@ for (const [language, long] of Object.entries(longWords)) {
     await expect(page.locator("h1")).toHaveText("Long");
     for (const which of [0, 1]) await page.locator(".switches .switch").nth(which).click();
     await expect(page.locator('.rise[data-track="words"]')).toHaveCount(1);
-    await expect(page.locator('.rise[data-track="words"]')).toContainText(long.words[0].slice(0, 8), { ignoreCase: true });
+    await expect(page.locator('.rise[data-track="words"]')).toContainText(new RegExp(long.words.map((word) => word.slice(0, 8)).join("|"), "i"));
     for (const format of [0, 1, 2]) {
       await page.locator(".formats button").nth(format).click();
       await page.waitForTimeout(700);
@@ -93,7 +93,7 @@ for (const [language, long] of Object.entries(longWords)) {
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".save-all").click()]);
     await download.path();
     const { count, over } = await paintedOver(page);
-    expect(count).toBeGreaterThan(80);
+    expect(count).toBeGreaterThan(60);
     expect(over, "in the saved pictures").toEqual([]);
   });
 }

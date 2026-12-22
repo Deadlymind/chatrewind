@@ -85,8 +85,8 @@ export function Studio({ english }: { english: Sample }) {
   const focus = useFocus(winder);
   const current = posters.find(({ place }) => Math.abs(place - focus) < 0.3 * grain);
   const day = figures.first + Math.min(length - 1, Math.floor(focus));
-  /** The poster on show, so that it stays on show when the tape is spliced anew. */
-  const onShow = useRef<TrackId | undefined>("total");
+  /** What was on the tape until now: the poster on show stays on show when it is spliced anew. */
+  const laid = useRef(posters);
   /** A poster that will be on the tape in a moment. */
   const goal = useRef<TrackId | undefined>(undefined);
   const inside = useRef(chat?.contents);
@@ -98,17 +98,15 @@ export function Studio({ english }: { english: Sample }) {
     inside.current = chat?.contents;
     measured.current = figures.perDay;
     const wanted = posters.find(({ track }) => track === goal.current);
-    const same = posters.find(({ track }) => track === onShow.current)?.place;
+    const onShow = laid.current.find(({ place }) => Math.abs(place - winder.focus) < 0.3 * winder.grain)?.track;
+    const same = posters.find(({ track }) => track === onShow)?.place;
+    laid.current = posters;
     winder.load(length, places, another || (changed && same === undefined) ? end : same, grain);
     if (wanted) {
       goal.current = undefined;
       winder.wind(wanted.place);
     }
   }, [winder, chat?.contents, figures.perDay, length, grain, posters, places, end]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the tape has come to another place
-  useEffect(() => {
-    onShow.current = posters.find(({ place }) => Math.abs(place - winder.focus) < 0.3 * winder.grain)?.track;
-  }, [winder, posters, focus]);
 
   const go = (track: TrackId) => {
     const there = posters.find((poster) => poster.track === track);
@@ -238,7 +236,13 @@ export function Studio({ english }: { english: Sample }) {
       t("Figures of each person"),
     );
   const storeDays = () => table(daysTable(figures, [t("Day"), t("Messages")]), t("Messages of each day"));
-  const play = () => setStory(Math.max(0, sequence.findIndex(({ track }) => track === current?.track)));
+  const play = async () => {
+    const at = Math.max(0, sequence.findIndex(({ track }) => track === current?.track));
+    // The whole screen where the browser gives it. Where it does not, the story covers the window.
+    const whole = document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => undefined);
+    await Promise.race([whole, new Promise((resolve) => setTimeout(resolve, 400))]);
+    setStory(at);
+  };
 
   const find = () => {
     // The field is on the page only when its panel is open.
@@ -258,7 +262,7 @@ export function Studio({ english }: { english: Sample }) {
     { id: "nicknames", title: t("Write nicknames"), group: chatGroup, run: () => setAsking("names") },
     { id: "next", title: t("Next poster"), group: posterGroup, keys: "right", run: () => leaf(1) },
     { id: "before", title: t("Previous poster"), group: posterGroup, keys: "left", run: () => leaf(-1) },
-    { id: "play", title: t("Play in full screen"), group: posterGroup, keys: "space", run: play, when: sequence.length > 0 },
+    { id: "play", title: t("Play in full screen"), group: posterGroup, keys: "space", run: () => void play(), when: sequence.length > 0 },
     { id: "save", title: t("Save this poster"), group: posterGroup, keys: "mod+s", run: () => void store(), also: "download png picture" },
     { id: "save-all", title: t("Save all as ZIP"), group: posterGroup, keys: "mod+shift+s", run: () => void storeAll(), when: sequence.length > 0 && drawn === undefined },
     { id: "copy", title: t("Copy this poster"), group: posterGroup, run: () => void copy(paintPoster(scene()), t("Copied the poster")) },
@@ -355,7 +359,7 @@ export function Studio({ english }: { english: Sample }) {
           </div>
         ) : null}
       </div>
-      <TapeWindow winder={winder} first={figures.first} days={length} bars={figures.bars} splices={splices} hits={hits} describe={speak} cut={posters.some(({ track }) => track === "versus") ? figures.parts?.[1].first : undefined} onSpace={play} />
+      <TapeWindow winder={winder} first={figures.first} days={length} bars={figures.bars} splices={splices} hits={hits} describe={speak} cut={posters.some(({ track }) => track === "versus") ? figures.parts?.[1].first : undefined} onSpace={() => void play()} />
       <fieldset className="tabs" aria-label={t("What is shown beside the poster")}>
         <button type="button" aria-pressed={tab === "order"} onClick={() => setTab("order")}>
           Posters
@@ -389,7 +393,7 @@ export function Studio({ english }: { english: Sample }) {
         readable={seenOn}
         store={() => void store()}
         storeAll={() => void storeAll()}
-        play={play}
+        play={() => void play()}
         copyIt={() => void copy(paintPoster(scene()), t("Copied the poster"))}
         makeFile={async () => [new File([await paintPoster(scene())], fileName(title, "png"), { type: "image/png" })]}
         storePeople={storePeople}
