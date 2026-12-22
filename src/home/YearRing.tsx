@@ -102,7 +102,7 @@ function DayRing({ figures, cut, onCut }: { figures: Figures; cut: number; onCut
   );
 }
 
-/** One side of the comparison in figures. */
+/** One side of the comparison in figures. Dots mean that it is still being counted, a dash that there was too little to count. */
 function Side({ part, full, side }: { part: ReturnType<typeof countDays>; full?: Part; side: "first" | "second" }) {
   return (
     <div className={`ring-side ${side}`}>
@@ -125,11 +125,11 @@ function Side({ part, full, side }: { part: ReturnType<typeof countDays>; full?:
         </div>
         <div>
           <dt>Answers after</dt>
-          <dd data-user-content="">{full && full.reply >= 0 ? say.length(full.reply) : "…"}</dd>
+          <dd data-user-content="">{full ? (full.reply < 0 ? "–" : say.length(full.reply)) : "…"}</dd>
         </div>
         <div>
           <dt>Its word</dt>
-          <dd data-user-content="">{full?.word ?? "…"}</dd>
+          <dd data-user-content="">{full ? (full.word ?? "–") : "…"}</dd>
         </div>
       </dl>
     </div>

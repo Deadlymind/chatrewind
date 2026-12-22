@@ -8,7 +8,7 @@ import { type Chat, type ColumnRole, type Entry, label, type Order, ReadError, t
 import { listZip, openPart } from "./zip";
 
 export const accepted = ".txt,.zip,.json,.jsonl,.csv,.tsv";
-/** Text beyond this would fill the memory of a phone. */
+/** While it is read, text takes five to thirteen times its size of memory. Beyond this it would fill a computer. */
 const largest = 300 * 1024 * 1024;
 
 export type OpenOptions = { order: Order; columns?: ColumnRole[]; pick?: number };

@@ -64,7 +64,9 @@ export function LabelBar({ contents, figures, sample, period, choosePeriod, seen
   return (
     <header className="label" data-sample={sample || undefined}>
       <div className="label-name">
-        <h1 data-user-content="">{contents.title || t("Your chat")}</h1>
+        <h1 data-user-content="" title={contents.title || undefined}>
+          {contents.title || t("Your chat")}
+        </h1>
         <ul className="label-facts" data-user-content="">
           {(sample ? [t("A made-up club"), ...facts] : [...facts, sourceName(contents.source)]).map((fact) => (
             <li key={fact}>{fact}</li>

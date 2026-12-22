@@ -54,18 +54,23 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
   const days: Days = { first: figures.first, last: figures.last };
   const { first, last } = days;
   const searching = query.trim() !== "";
+  // Whoever wrote nothing in another period cannot be chosen there, and is not looked for either.
+  const by = figures.people.some(({ id }) => id === who) ? who : undefined;
+  /** A hit that was opened stays on the page when the tape is wound on. */
+  const anchor = here === undefined ? moment : 0;
 
   // Asks after the last letter, not after every one of them.
   useEffect(() => {
     if (!searching) {
       setFound(undefined);
+      setHere(undefined);
       setHits(undefined);
       return;
     }
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const answer = await ask("search", { query, days: { first, last }, who });
+        const answer = await ask("search", { query, days: { first, last }, who: by });
         if (!active) return;
         setFound({ query, found: answer });
         setHere(undefined);
@@ -79,7 +84,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
       active = false;
       clearTimeout(timer);
     };
-  }, [query, searching, who, first, last, ask, setHits, contents]);
+  }, [query, searching, by, first, last, ask, setHits, contents]);
 
   const load = useCallback(
     async (from: number) => {
@@ -95,7 +100,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
     let active = true;
     void (async () => {
       try {
-        const from = here === undefined ? await ask("placeAt", { at: moment }) : Math.max(0, here - 4);
+        const from = here === undefined ? await ask("placeAt", { at: anchor }) : Math.max(0, here - 4);
         const next = await load(from);
         if (!active) return;
         setLines(next);
@@ -107,7 +112,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
     return () => {
       active = false;
     };
-  }, [open, searching, here, moment, ask, load, contents]);
+  }, [open, searching, here, anchor, ask, load, contents]);
 
   const later = async () => {
     if (!lines) return;
@@ -152,7 +157,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
         {results ? (
           <label>
             <span className="hidden-text">Written by</span>
-            <select value={who ?? ""} onChange={(event) => setWho(event.target.value === "" ? undefined : Number(event.target.value))}>
+            <select value={by ?? ""} onChange={(event) => setWho(event.target.value === "" ? undefined : Number(event.target.value))}>
               <option value="">{t("Everybody")}</option>
               {figures.people.map(({ id }) => (
                 <option key={id} value={id}>

@@ -28,7 +28,7 @@ import { HistoryKeys, LabelBar, type Seen } from "./LabelBar";
 import { Messages } from "./Messages";
 import type { Compare, Period } from "./period";
 import { RunningOrder } from "./RunningOrder";
-import { LookKeys, SaveKeys } from "./SaveKeys";
+import { ColourKeys, FormatKeys, SaveKeys } from "./SaveKeys";
 import { Story } from "./Story";
 import { type Loaded, useTape } from "./useTape";
 import "@/deck/deck.css";
@@ -291,7 +291,7 @@ export function Studio({ english }: { english: Sample }) {
 
   const chatGroup = t("Chat");
   const posterGroup = t("Posters");
-  useCommands([
+  const commands: Parameters<typeof useCommands>[0] = [
     { id: "open", title: t("Open a chat"), group: chatGroup, keys: "mod+o", run: intake.pick, also: "import file whatsapp telegram" },
     { id: "search", title: t("Search in the messages"), group: chatGroup, keys: "/", run: find },
     { id: "names", title: seen.names ? t("Cover the names") : t("Uncover the names"), group: chatGroup, run: () => see({ ...seen, names: !seen.names }) },
@@ -307,7 +307,20 @@ export function Studio({ english }: { english: Sample }) {
     { id: "cut", title: t("Cut the tape here"), group: posterGroup, run: () => cutHere(day), when: day > figures.first },
     { id: "undo", title: t("Undo"), group: posterGroup, keys: "mod+z", run: work.undo, when: work.canUndo },
     { id: "redo", title: t("Redo"), group: posterGroup, keys: ["mod+shift+z", "mod+y"], run: work.redo, when: work.canRedo },
-  ]);
+  ];
+  const newest = useRef(commands);
+  useEffect(() => {
+    newest.current = commands;
+  });
+  useCommands(
+    commands.map((command) =>
+      command.when === false && command.keys
+        ? // A key is worth knowing before there is something for it to do. It is listed, but not offered.
+          { ...command, id: `${command.id} later`, when: true, run: undefined }
+        : // The search for commands may hold an older version of this one, with the poster that was on show then.
+          { ...command, run: () => newest.current.find(({ id }) => id === command.id)?.run?.() },
+    ),
+  );
 
   const speak = useCallback((position: number) => describe(figures, posters, position), [figures, posters]);
   /** The first message worth reading for a poster. */
@@ -376,6 +389,8 @@ export function Studio({ english }: { english: Sample }) {
           </Note>
         ) : null}
       </div>
+      {/* Everything stands in the order in which a phone shows it, so that nothing is pushed aside while the page arrives. */}
+      <FormatKeys format={format} choose={(next) => work.set((now) => ({ ...now, format: next }))} />
       <div className="deck-stage">
         <Stage winder={winder} figures={figures} look={look} posters={posters} leaf={leaf} />
         <button type="button" className="key leaf before" aria-label={t("Previous poster")} onClick={() => leaf(-1)}>
@@ -397,6 +412,7 @@ export function Studio({ english }: { english: Sample }) {
         ) : null}
       </div>
       <TapeWindow winder={winder} first={figures.first} days={length} bars={figures.bars} splices={splices} hits={hits} describe={speak} cut={posters.some(({ track }) => track === "versus") ? figures.parts?.[1].first : undefined} onSpace={() => void play()} />
+      <ColourKeys colour={current ? colourOf(current.track, colours) : undefined} choose={(colour) => current && work.set((now) => ({ ...now, colours: { ...now.colours, [current.track]: colour } }))} />
       <fieldset className="tabs" aria-label={t("What is shown beside the poster")}>
         <button type="button" aria-pressed={tab === "order"} onClick={() => setTab("order")}>
           Posters
@@ -423,7 +439,6 @@ export function Studio({ english }: { english: Sample }) {
       />
       <Messages key={`${contents.title} ${contents.total}`} tape={tape} figures={figures} look={look} moment={moment} open={tab === "messages"} go={(to) => winder.wind(to - figures.first + 0.5)} setHits={setHits} />
       <FiguresPanel figures={figures} contents={contents} look={look} track={current?.track} day={day} colours={colours} compare={compare} setCompare={(next) => void tape.measure(period, next)} read={() => setTab("messages")} cutHere={cutHere} nameThem={() => setAsking("names")} />
-      <LookKeys format={format} setFormat={(next) => work.set((now) => ({ ...now, format: next }))} colour={current ? colourOf(current.track, colours) : undefined} setColour={(colour) => current && work.set((now) => ({ ...now, colours: { ...now.colours, [current.track]: colour } }))} />
       <SaveKeys
         count={sequence.length}
         drawn={drawn}

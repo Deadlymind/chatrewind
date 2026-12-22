@@ -14,24 +14,28 @@ const formatNames: [Format, () => string][] = [
 ];
 const colourName = (colour: SchemeName): string => ({ tomato: t("Tomato"), sky: t("Sky"), butter: t("Butter"), navy: t("Navy"), mint: t("Mint"), white: t("White") })[colour];
 
-/** How the posters look: their proportions, and the colour of the one on show. */
-export function LookKeys({ format, setFormat, colour, setColour }: { format: Format; setFormat: (format: Format) => void; colour?: SchemeName; setColour: (colour: SchemeName) => void }) {
+/** The proportions of all posters. */
+export function FormatKeys({ format, choose }: { format: Format; choose: (format: Format) => void }) {
   return (
-    <div className="look">
-      <fieldset className="formats" aria-label={t("Format of all posters")}>
-        {formatNames.map(([value, name]) => (
-          <button key={value} type="button" aria-pressed={format === value} onClick={() => setFormat(value)}>
-            <span data-shape={value} aria-hidden="true" />
-            {name()}
-          </button>
-        ))}
-      </fieldset>
-      <fieldset className="colours" aria-label={t("Colour of this poster")} disabled={!colour}>
-        {schemeNames.map((name) => (
-          <button key={name} type="button" aria-pressed={colour === name} aria-label={colourName(name)} title={colour ? colourName(name) : t("Wind to a poster to change its colour")} style={{ background: paint[name] }} onClick={() => setColour(name)} />
-        ))}
-      </fieldset>
-    </div>
+    <fieldset className="formats" aria-label={t("Format of all posters")}>
+      {formatNames.map(([value, name]) => (
+        <button key={value} type="button" aria-pressed={format === value} onClick={() => choose(value)}>
+          <span data-shape={value} aria-hidden="true" />
+          {name()}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+/** The colour of the poster on show. An ordinary day has none to choose. */
+export function ColourKeys({ colour, choose }: { colour?: SchemeName; choose: (colour: SchemeName) => void }) {
+  return (
+    <fieldset className="colours" aria-label={t("Colour of this poster")} disabled={!colour}>
+      {schemeNames.map((name) => (
+        <button key={name} type="button" aria-pressed={colour === name} aria-label={colourName(name)} title={colour ? colourName(name) : t("Wind to a poster to change its colour")} style={{ background: paint[name] }} onClick={() => choose(name)} />
+      ))}
+    </fieldset>
   );
 }
 

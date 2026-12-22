@@ -30,7 +30,7 @@ Whether 1/2 is in January or February is found out from the order of the message
 
 ## Privacy
 
-The file is read by a worker in your browser and is never sent anywhere: there is no server behind the page, no account and no tracking. Names and words are covered on the posters until you uncover them, and a line below them says what can be read on the finished drawings. A chat is forgotten when the tab is closed, unless you ask for it to be kept on the device. The privacy page clears it.
+The file is read by a worker in your browser and is never sent anywhere: there is no server behind the page, no account and no tracking. Names and words are covered on the posters until you uncover them, and a line above the save key says what can be read on the finished drawings. A chat is forgotten when the tab is closed, unless you ask for it to be kept on the device. The privacy page clears it.
 
 ## How it is built
 

@@ -27,9 +27,6 @@
 .studio > .figures {
   grid-area: figures;
 }
-.studio > .look {
-  grid-area: look;
-}
 .studio > .save {
   grid-area: save;
 }
@@ -730,22 +727,17 @@ button.only-phone {
 }
 
 /* How the posters look. On a wide screen these keys lie to the left and the right of the poster. */
-.look {
-  display: contents;
-}
-.look fieldset {
-  display: flex;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
 .studio :is(.formats, .colours) {
   z-index: 1;
   grid-area: stage;
   align-self: end;
+  min-width: 0;
   margin: 0 14px 18px;
+  padding: 0;
+  border: 0;
 }
 .studio .formats {
+  display: flex;
   flex-direction: column;
   justify-self: start;
   gap: 5px;
@@ -879,10 +871,12 @@ button.only-phone {
   color: var(--muted);
   cursor: not-allowed;
 }
+/* As wide as a box to tick, so that all words begin in one line. */
 .menu-item svg {
   flex: none;
   width: 18px;
   height: 18px;
+  margin-inline: 3px;
 }
 .menu-part {
   min-width: 0;
@@ -1122,7 +1116,7 @@ button.only-phone {
 /* Two columns: the poster, and one panel for the card, the figures and the messages. */
 @media (max-width: 1279px) {
   .studio {
-    grid-template: "label label" auto "notes notes" auto "stage tabs" auto "stage list" minmax(0, 1fr) "stage look" auto "stage save" auto "tape tape" auto / minmax(0, 1fr) 344px;
+    grid-template: "label label" auto "notes notes" auto "stage tabs" auto "stage list" minmax(0, 1fr) "stage formats" auto "stage colours" auto "stage save" auto "tape tape" auto / minmax(0, 1fr) 344px;
   }
   .tab-figures {
     display: block;
@@ -1162,6 +1156,22 @@ button.only-phone {
 
 /* Too narrow for keys beside the poster. They lie in one row each, */
 @media (max-width: 999px) {
+  /* On the label the keys go up to the title, and what can be chosen stands below. */
+  .label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 28px;
+  }
+  .label-tools {
+    display: contents;
+  }
+  .label-keys {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .switches {
+    grid-column: 1 / -1;
+  }
   .studio :is(.formats, .colours) {
     grid-area: auto;
     align-self: stretch;
@@ -1184,18 +1194,24 @@ button.only-phone {
     justify-self: stretch;
   }
 }
+@media (min-width: 760px) and (max-width: 999px) {
+  .label-period {
+    justify-self: start;
+  }
+  .label-period + .switches {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
 /* above the poster when the screen stands upright, */
 @media (min-width: 760px) and (max-width: 999px) and (min-height: 820px) {
-  .studio > .look {
-    z-index: 1;
+  .studio :is(.formats, .colours) {
     grid-area: stage;
     align-self: start;
-    display: grid;
-    gap: 14px;
-    padding: 18px 22px 0;
+    margin: 18px 22px 0;
   }
   .studio .colours {
-    margin-inline: 66px;
+    margin: 76px 88px 0;
   }
   .colours button {
     height: 44px;
@@ -1219,12 +1235,14 @@ button.only-phone {
 }
 /* and in the panel when it does not. */
 @media (min-width: 760px) and (max-width: 999px) and (max-height: 819px) {
-  .look {
-    display: grid;
-    gap: 12px;
+  .studio :is(.formats, .colours) {
+    grid-area: colours;
     padding: 12px 22px 0;
-    border-top: 1px solid var(--line);
     background: var(--paper);
+  }
+  .studio .formats {
+    grid-area: formats;
+    border-top: 1px solid var(--line);
   }
   .formats button {
     background: var(--ground);
@@ -1260,19 +1278,11 @@ button.only-phone {
     display: none;
   }
   .label {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px 14px;
     padding: 8px 16px 14px;
   }
   .label h1 {
     font-size: clamp(17px, 4.9vw, 21px);
-  }
-  .label-tools {
-    display: contents;
-  }
-  .label-keys {
-    grid-area: 1 / 2;
   }
   .label-open {
     gap: 8px;
@@ -1290,7 +1300,6 @@ button.only-phone {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .switches,
   .label-period {
     grid-column: 1 / -1;
   }
@@ -1317,11 +1326,9 @@ button.only-phone {
   }
   /* The format stands above the poster, so that it stays under the thumb when the poster changes its height. */
   .studio .formats {
-    order: 1;
     margin: 12px 16px 0;
   }
   .deck-stage {
-    order: 2;
     height: clamp(250px, min(100svh - 482px, (100vw - 116px) / min(var(--shape), 1) + 14px), 620px);
   }
   .studio .stage {
@@ -1354,22 +1361,14 @@ button.only-phone {
   .deck-stage .redo {
     grid-column: 3;
   }
-  .studio > .window {
-    order: 3;
-  }
   .studio .colours {
-    order: 4;
     margin: 18px 16px 0;
   }
   .colours button {
     height: 44px;
   }
   .tabs {
-    order: 5;
     margin-top: 18px;
-  }
-  .studio > :is(.order, .figures, .messages) {
-    order: 6;
   }
   .order ol {
     overflow: visible;
@@ -1421,13 +1420,11 @@ button.only-phone {
     display: contents;
   }
   .save-check {
-    order: 7;
     padding: 14px 16px 18px;
     border-top: 1px solid var(--line);
     background: var(--paper);
   }
   .save-keys {
-    order: 8;
     position: sticky;
     bottom: 0;
     z-index: 3;

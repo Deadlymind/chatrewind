@@ -127,6 +127,15 @@ test.describe("the front page", () => {
     await expect(page.locator(".ring-side.second")).toContainText("1 October to 31 December");
     // The figures that need the messages themselves come from the worker.
     await expect(page.locator(".ring-side.second dd").nth(4)).not.toHaveText("…");
+    // A single day has too few answers. That is said, and does not look as if it were still being counted.
+    await page.keyboard.press("End");
+    await expect(ring).toHaveAttribute("aria-valuetext", "31 December 2025");
+    await expect(page.locator(".ring-side.second dd").filter({ hasText: "…" })).toHaveCount(0);
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("PageDown");
+    await expect(ring).toHaveAttribute("aria-valuetext", "2 October 2025");
+    await page.keyboard.press("ArrowLeft");
     await page.getByRole("link", { name: "Put this comparison on a poster" }).click();
     await expect(current(page)).toHaveAttribute("data-track", "versus");
     await expect(page.getByLabel("The second part begins on")).toHaveValue("2025-10-01");
@@ -181,6 +190,29 @@ test.describe("the workspace", () => {
     await expect(row(page, "emoji").getByRole("checkbox")).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
     expect(problems).toEqual([]);
+  });
+
+  test("the search for commands works on the poster that is on the tape now", async ({ page }) => {
+    await page.goto("/editor/");
+    await settle(page, 600);
+    // A key stands in the list before there is something for it to do.
+    await page.locator("body").press("?");
+    const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(keys.getByText("Undo", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(keys).toBeHidden();
+    await page.locator("body").press("ArrowRight");
+    await expect(current(page)).toHaveAttribute("data-track", "week");
+    const run = async (words: string) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByRole("dialog", { name: "Commands" }).getByRole("combobox").fill(words);
+      await page.keyboard.press("Enter");
+    };
+    const { name } = await saved(page, () => run("Save this poster"));
+    expect(name).toBe("The usual hour.png");
+    await page.getByRole("button", { name: "Square" }).click();
+    await run("Undo");
+    await expect(page.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("all posters are saved as one ZIP, numbered in their order", async ({ page }) => {
@@ -399,7 +431,12 @@ test.describe("the workspace", () => {
     await expect(panel.locator("mark").first()).toBeVisible();
     await field.fill("xylophone");
     await expect(panel).toContainText("Nobody wrote that in this period");
+    // Whoever empties the field with a hit open is back at the place where the tape stands.
+    await field.fill("balloons");
+    await panel.locator(".message button").nth(2).click();
+    await expect(page.getByRole("button", { name: "Back to the results" })).toBeVisible();
     await field.fill("");
+    await expect(page.getByRole("button", { name: "Back to the results" })).toHaveCount(0);
     await expect(panel.locator(".message").first()).toBeVisible();
     expect(await serious(page)).toEqual([]);
     expect(problems).toEqual([]);

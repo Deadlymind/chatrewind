@@ -7,7 +7,7 @@ export const questions: [question: string, answer: string][] = [
   ["Days and months are mixed up. What can I do?", "Press “About this chat” next to the title and choose the other order. The file is read again from the beginning."],
   ["Why is the beginning of my chat missing?", "WhatsApp leaves out the oldest messages of very long chats. If you have an earlier export, open both files together: they are joined, and nothing is counted twice."],
   ["Does it work with only two people?", "Yes. With two people you see who usually answers sooner, instead of who is the first to answer."],
-  ["How large may a chat be?", "Up to 300 MB of text, which is several million messages. A ZIP may be larger, because the photos and videos in it are not opened."],
+  ["How large may a chat be?", "200,000 messages are about 10 MB of text and take a few seconds. The limit is 300 MB. A chat of that size is better opened on a computer than on a phone. A ZIP may be larger, because the photos and videos in it are not opened."],
   ["Can I save all posters at once?", "Yes. “Save all as ZIP” puts them into one file, in the order you gave them and in the format you chose: story, portrait or square."],
   ["What does this browser remember?", "Your language, the light or dark theme, and the order and colours of the posters. The chat is forgotten when you close the tab, unless you ask for it to be kept."],
 ];
