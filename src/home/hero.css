@@ -3,6 +3,8 @@
   --tall: clamp(300px, min(100svh - var(--top) - var(--bar) - 20px, 47vw), 780px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) calc(var(--tall) * 0.8) minmax(0, 1fr);
+  /* A browser shows a page while it is still arriving. The room of the poster is there before the poster is. */
+  grid-template-rows: minmax(calc(var(--tall) + 20px), auto);
   column-gap: clamp(24px, 3.2vw, 56px);
 }
 .hero .window {
@@ -90,6 +92,7 @@
   .hero {
     --tall: clamp(300px, 100svh - var(--top) - var(--bar) - 410px, 640px);
     grid-template-columns: calc(var(--tall) * 0.8) minmax(0, 1fr);
+    grid-template-rows: none;
   }
   .hero-words {
     grid-column: 1 / -1;
@@ -127,9 +130,12 @@
   }
 }
 
-/* On a phone the pieces are put in a new order: the tape first, the reading below it. */
+/* On a phone the pieces are put in a new order: the tape first, the reading below it. They arrive in
+   another one, so the headline keeps the room of the poster, the tape and the keys, and each of
+   them is pulled up into its part of it. */
 @media (max-width: 640px) {
   .hero {
+    --keys: 72px;
     --tall: clamp(270px, 100svh - var(--top) - var(--bar) - 276px, 440px);
     display: flex;
     flex-direction: column;
@@ -140,7 +146,7 @@
   }
   .hero h1 {
     order: 1;
-    margin: 0;
+    margin: 0 0 calc(var(--tall) + 6px + var(--bar) + var(--keys));
     padding: 6px 20px 14px;
     font-size: clamp(33px, 10.3vw, 46px);
   }
@@ -149,15 +155,16 @@
     align-self: center;
     width: calc(var(--tall) * 0.8);
     height: calc(var(--tall) + 6px);
-    margin: 0;
+    margin: calc(-1 * (var(--tall) + 6px + var(--bar) + var(--keys))) 0 calc(var(--bar) + var(--keys));
   }
   .hero .window {
     order: 3;
+    margin-block: calc(-1 * (var(--bar) + var(--keys))) var(--keys);
   }
   .hero-deck {
     order: 4;
     flex-wrap: nowrap;
-    margin: 16px 20px 0;
+    margin: calc(16px - var(--keys)) 20px 0;
   }
   .hero .transport,
   .hero .transport .key {

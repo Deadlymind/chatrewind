@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { type Download, expect, type Page, test } from "@playwright/test";
 import { listZip } from "../src/engine/zip";
-import { overflow, report, settle, shoot, watch } from "./site";
+import { overflow, report, settle, shoot, sizes, watch } from "./site";
 
 const day = 86_400_000;
 const people = ["Quentin", "Rosalind", "Tobias"];
@@ -819,6 +819,27 @@ test.describe("without a connection", () => {
     const { name, data } = await saved(page, () => page.getByRole("button", { name: "Save this poster" }).click());
     expect([name, data.readUInt32BE(16)]).toEqual(["The whole tape.png", 1080]);
   });
+});
+
+test.describe("while the page is still arriving", () => {
+  test.use({ javaScriptEnabled: false });
+  for (const size of ["phone", "desktop"] as const)
+    test(`what is there of the front page stands in its place, ${size}`, async ({ page }) => {
+      await page.setViewportSize(sizes[size]);
+      let until = "";
+      await page.route("/", async (route) => {
+        const html = await (await route.fetch()).text();
+        expect(html).toContain(until);
+        await route.fulfill({ contentType: "text/html; charset=utf-8", body: until ? html.slice(0, html.indexOf(until)) : html });
+      });
+      const places = async () => {
+        await page.goto("/");
+        await page.waitForTimeout(200);
+        return Promise.all([".hero h1", ".hero-actions"].map(async (query) => Math.round((await page.locator(query).boundingBox())?.y ?? -1)));
+      };
+      const whole = await places();
+      for (until of ['<div class="stage"', '<div class="hero-panel"', '<div class="window"']) expect(await places(), until).toEqual(whole);
+    });
 });
 
 test("an address without a page shows the way back", async ({ page }) => {
