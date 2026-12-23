@@ -26,11 +26,11 @@ Wind back a year of a chat and stop at the good parts: the busiest hour, the lon
 | LINE, KakaoTalk, Signal | exported text |
 | Anything else | text with a date on each line, CSV, TSV and JSON with a guess at the columns that you can correct |
 
-Whether 1/2 is in January or February is found out from the order of the messages. When it cannot be known the page says so and offers the other way.
+Whether 1/2 is in January or February is found out from the order of the messages, and so is a year that comes first. When it cannot be known the page says so and offers the other way. Two exports of the same chat are joined, also one from an iPhone and one from an Android phone: every message counts once.
 
 ## Privacy
 
-The file is read by a worker in your browser and is never sent anywhere: there is no server behind the page, no account and no tracking. Names and words are covered on the posters until you uncover them, and a line above the save key says what can be read on the finished drawings. A chat is forgotten when the tab is closed, unless you ask for it to be kept on the device. The privacy page clears it.
+The file is read by a worker in your browser and is never sent anywhere: there is no server behind the page, no account and no tracking. The one cookie there is remembers the design if you change it. Names and words are covered on the posters until you uncover them, and a line above the save key says what can be read on the finished drawings. A chat is forgotten when the tab is closed, unless you ask for it to be kept on the device. The privacy page clears it.
 
 ## How it is built
 

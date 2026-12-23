@@ -26,7 +26,20 @@ describe("the figures", () => {
   });
 
   test("a trade mark is no emoji, unless it is written as one", () => {
-    expect(find(open("2025-1-1 10:00 - Ada: “Boots™” © 2025, ❤ ™️")).emoji).toEqual({ total: 2, top: [["™️", 1], ["❤", 1]] });
+    expect(find(open("2025-1-1 10:00 - Ada: “Boots™” © 2025, ❤ ™️")).emoji).toEqual({ total: 2, top: [["™️", 1], ["❤️", 1]] });
+  });
+
+  test("a heart is a heart, whichever phone wrote it, and a flag of a region is one flag", () => {
+    const [heart, plainHeart, smile] = ["\u2764\uFE0F", "\u2764", "\u263A\uFE0E"];
+    const england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+    // The last one asks to be shown as a letter.
+    expect(find(open(`2025-1-1 10:00 - Ada: ${heart} ${plainHeart} ${heart} ${england} ${smile}`)).emoji).toEqual({ total: 4, top: [[heart, 3], [england, 1]] });
+  });
+
+  test("a number, a time and a word with a hidden joiner are one word each", () => {
+    expect(wordsOf("10:30, or 3,594 on 24.12.? 1.5 at most")).toEqual(["10:30", "or", "3,594", "on", "24.12", "1.5", "at", "most"]);
+    expect(wordsOf("می\u200Cخواهم بروم")).toHaveLength(2);
+    expect(wordsOf("yes/no, a.b and well-known")).toEqual(["yes", "no", "a", "b", "and", "well", "known"]);
   });
 
   test("a very long night is thinned out evenly, and says so", () => {
@@ -64,6 +77,14 @@ describe("the figures", () => {
     expect([found.people.find((person) => person.name === "B")?.reply, found.people.find((person) => person.name === "A")?.reply]).toEqual([180, -1]);
   });
 
+  test("where a file knows no seconds, the reply time is told in whole minutes", () => {
+    // B answers after 1, 1, 2 and 2 minutes. The middle would be a minute and a half that nobody measured.
+    const calm = open(["1/3/25, 08:00 - A: a", "1/3/25, 08:01 - B: b", "1/3/25, 08:02 - A: c", "1/3/25, 08:03 - B: d", "1/3/25, 08:04 - A: e", "1/3/25, 08:06 - B: f", "1/3/25, 08:07 - A: g", "1/3/25, 08:09 - B: h"].join("\n"));
+    expect(find(calm).people.find(({ name }) => name === "B")?.reply).toBe(120);
+    const exact = open(["08:00:10] A: a", "08:01:00] B: b", "08:02:10] A: c", "08:03:05] B: d", "08:04:10] A: e", "08:05:10] B: f"].map((rest) => `[1/3/25, ${rest}`).join("\n"));
+    expect(find(exact).people.find(({ name }) => name === "B")?.reply).toBe(55);
+  });
+
   test("members keep their number when another person leads a year", () => {
     const chat = open(["1/3/24, 08:00 - Ada: a", "2/3/24, 08:00 - Ada: b", "3/3/24, 08:00 - Ada: c", "1/3/25, 08:00 - Bob: d", "2/3/25, 08:00 - Bob: e", "3/3/25, 08:00 - Ada: f"].join("\n"));
     const found = find(chat, { first: day("2025-01-01"), last: day("2025-12-31") });
@@ -80,6 +101,14 @@ describe("the figures", () => {
       ["tent", 4],
       ["canoe", 4],
     ]);
+  });
+
+  test("the word of a month gives nobody away, whatever is put behind the name", () => {
+    const say = (text: string, times: number) => Array.from({ length: times }, (_, index) => `${index + 1}/4/25, 08:0${times} - ${index % 2 ? "Quilla Zandt" : "Bram Ostrov"}: ${text}`);
+    const chat = open([...say("Quillas", 9), ...say("Ostrov’s", 8), ...say("Quill", 7), ...say("zandt", 6), ...say("lake", 5)].join("\n"));
+    const { words } = find(chat);
+    expect(words.spans.map(({ word, messages }) => [word, messages])).toEqual([["lake", 5]]);
+    expect(words.top).toEqual([["lake", 5]]);
   });
 
   test("the most used words count messages, and a word needs two of them", () => {
@@ -143,6 +172,12 @@ describe("searching", () => {
   test("keeps to one person and to the period", () => {
     expect(search(chat, "cafe", all, chat.people.indexOf("B")).total).toBe(2);
     expect(search(chat, "cafe", { first: day("2025-03-02"), last: day("2025-03-08") }).total).toBe(1);
+  });
+  test("says where somebody is named, so that a covered name is covered there too", () => {
+    const talk = open(["1/3/25, 08:00 - Bram Ostrov: Quillas plan is good", "1/3/25, 08:01 - Quilla: ask @Bram Ostrov, or bram.ostrov@example.com", "1/3/25, 08:02 - Quilla: a lake in March"].join("\n"));
+    const named = read(talk, 0, 3).map(({ text, names }) => names.map(([from, to, who]) => [text.slice(from, to), talk.people[who]]));
+    expect(named).toEqual([[["Quillas", "Quilla"]], [["Bram Ostrov", "Bram Ostrov"], ["bram.ostrov", "Bram Ostrov"]], []]);
+    expect(search(talk, "plan", daysOf(talk)).hits[0].names).toEqual([[0, 7, talk.people.indexOf("Quilla")]]);
   });
   test("opens the chat at a moment", () => {
     const at = placeAt(chat, Date.parse("2025-03-02T08:30Z"));

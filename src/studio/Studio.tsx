@@ -21,6 +21,7 @@ import { stopsOf, tracks } from "@/posters/tracks";
 import { useLetters } from "@/posters/useLetters";
 import type { Sample } from "@/sample-days";
 import { type Arrangement, mixColours, plain, readArrangement, runningOrder } from "./arrangement";
+import { renumber } from "./covering";
 import { ChatsDialog, ColumnsDialog, NamesDialog } from "./Dialogs";
 import { FiguresPanel } from "./FiguresPanel";
 import { arrangementKey, chatKey } from "./keep";
@@ -35,7 +36,8 @@ import "@/deck/deck.css";
 import "./studio.css";
 
 type Work = Arrangement & { nicknames: Record<number, string> };
-type Kept = Loaded & { period: Period; compare: Compare; nicknames: Record<number, string> };
+/** `people` says whose the nicknames are. What was kept before 23 December 2026 does without. */
+type Kept = Loaded & { period: Period; compare: Compare; nicknames: Record<number, string>; people?: string[] };
 const isSame = (a: Kept, b: Kept): boolean => a.files === b.files && a.way === b.way && a.period === b.period && a.compare === b.compare && a.nicknames === b.nicknames;
 type Tab = "order" | "figures" | "messages";
 const covered: Seen = { names: false, words: false, dates: true };
@@ -160,7 +162,7 @@ export function Studio({ english }: { english: Sample }) {
     latest.current = { ...latest.current, ...change };
     work.reset(latest.current);
   };
-  const now = useMemo<Kept | null>(() => (keep && chat ? { files: chat.files, way: chat.way, period, compare, nicknames } : null), [keep, chat, period, compare, nicknames]);
+  const now = useMemo<Kept | null>(() => (keep && chat ? { files: chat.files, way: chat.way, period, compare, nicknames, people: chat.contents.people } : null), [keep, chat, period, compare, nicknames]);
   /** What came back from an earlier visit. As long as nothing in it changes, it is not written again. */
   const [restored, setRestored] = useState<Kept>();
   if (restored && (!keep || (now && !isSame(now, restored)))) setRestored(undefined);
@@ -180,13 +182,13 @@ export function Studio({ english }: { english: Sample }) {
   });
 
   /** Puts a chat on the tape. `before` is what is known of it from earlier; `same` says that it is there already and is only read in another way. */
-  const bring = async (loaded: Loaded, before: Partial<Pick<Kept, "period" | "compare" | "nicknames">> = {}, same = false): Promise<boolean> => {
+  const bring = async (loaded: Loaded, before: Partial<Pick<Kept, "period" | "compare" | "nicknames" | "people">> = {}, same = false): Promise<boolean> => {
     claimed.current = true;
     const opened = await tape.open(loaded, before);
     if (!opened) return false;
     setHits(undefined);
     if (same) return true;
-    restart({ nicknames: before.nicknames ?? {} });
+    restart({ nicknames: renumber(before.nicknames ?? {}, before.people ?? [], opened.people) });
     see((now) => ({ ...covered, dates: now.dates }));
     setTab("order");
     return true;
@@ -241,11 +243,17 @@ export function Studio({ english }: { english: Sample }) {
   const scene = () => (current ? current.scene : drawDay(figures, look, day));
   const title = current ? current.title : seen.dates ? say.date(day) : t("A day");
   const failed = () => toast.error(t("The picture could not be made."), { description: t("Try the square format, or close other tabs and try again.") });
+  /** Drawing takes a moment, and a second click in it means the same poster. */
+  const drawing = useRef(false);
   const store = async () => {
+    if (drawing.current) return;
+    drawing.current = true;
     try {
       save(await paintPoster(scene()), fileName(title, "png"));
     } catch {
       failed();
+    } finally {
+      drawing.current = false;
     }
   };
   // The name of a chat is often the name of a person: it goes into a file name only with the names.
@@ -331,8 +339,10 @@ export function Studio({ english }: { english: Sample }) {
           ? undefined
           : contents.order === "mdy"
             ? t("It is not certain whether day or month comes first in this file. It was read with the month first.")
-            : t("It is not certain whether day or month comes first in this file. It was read with the day first.");
-  const wrongOrder: Order = contents.order === "mdy" ? "dmy" : "mdy";
+            : contents.order === "ymd"
+              ? t("It is not certain whether day or year comes first in this file. It was read with the year first.")
+              : t("It is not certain whether day or month comes first in this file. It was read with the day first.");
+  const wrongOrder: Order = contents.order === "dmy" ? "mdy" : "dmy";
   return (
     <div className="studio" data-tab={tab} data-busy={busy ? "" : undefined} style={{ "--shape": 1080 / formats[format] } as CSSProperties}>
       {intake.field}
@@ -393,7 +403,7 @@ export function Studio({ english }: { english: Sample }) {
           <div className="busy" role="status">
             <p>{busy.doing === "reading" ? t("Reading the chat") : t("Counting")}</p>
             <progress value={busy.done} max={1} aria-label={busy.doing === "reading" ? t("Reading the chat") : t("Counting")} />
-            <strong data-user-content="">{busy.done === undefined ? "" : say.percent(busy.done, 1)}</strong>
+            <strong data-user-content="">{busy.done === undefined ? "" : say.percent(Math.floor(busy.done * 100), 100)}</strong>
             <button type="button" className="key slim" onClick={tape.stop}>
               Cancel
             </button>

@@ -3,6 +3,7 @@ import { DAY } from "@/engine/clock";
 import { schemeNames } from "@/posters/palette";
 import { type TrackId, trackIds } from "@/posters/scenes";
 import { mixColours, move, naturalOrder, plain, readArrangement, runningOrder } from "./arrangement";
+import { renumber, shownTitle } from "./covering";
 import { daysOfPeriod, firstPeriod, fitting, lastYears, sidesOf } from "./period";
 
 const day = (text: string) => Date.parse(text) / DAY;
@@ -45,6 +46,22 @@ describe("what was kept", () => {
   test("is cleaned of whatever does not belong there", () => {
     expect(readArrangement(undefined)).toEqual(plain);
     expect(readArrangement({ order: ["hour", "hour", "nonsense"], off: "all", colours: { hour: "pink", night: "sky" }, format: "a4" })).toEqual({ ...plain, order: ["hour"], colours: { night: "sky" } });
+  });
+});
+
+describe("while names are covered", () => {
+  test("a chat is not called after somebody in it", () => {
+    const shown = (title: string, people: string[], names = false) => shownTitle({ title, people }, names);
+    // A chat of two is called after the other one, on some phones by a name that nobody has in the messages.
+    expect([shown("Quilla", ["Quilla", "Bram"]), shown("My love", ["Quilla", "Bram"]), shown("Quilla", ["Quilla", "Bram"], true)]).toEqual(["", "", "Quilla"]);
+    expect([shown("Bakers", ["Quilla", "Bram", "Kees"]), shown("Surprise for Quilla", ["Quilla", "Bram", "Kees"]), shown("quillas trip", ["Quilla", "Bram", "Kees"])]).toEqual(["Bakers", "", ""]);
+  });
+  test("a nickname stays with its person when the numbers change", () => {
+    const nicknames = { 0: "Captain", 2: "Baker" };
+    expect(renumber(nicknames, ["Ada", "Ben", "Cleo"], ["Ben", "Cleo", "Ada"])).toEqual({ 2: "Captain", 1: "Baker" });
+    // Somebody who is not there any more takes the nickname along.
+    expect(renumber(nicknames, ["Ada", "Ben", "Cleo"], ["Ben", "Ada"])).toEqual({ 1: "Captain" });
+    expect(renumber(nicknames, ["Ada", "Ben", "Cleo"], ["Ada", "Ben", "Cleo", "Dov"])).toBe(nicknames);
   });
 });
 

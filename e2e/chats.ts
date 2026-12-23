@@ -46,3 +46,32 @@ export async function openChat(page: Page, file: ChatFile, button = "Open a chat
   await page.getByRole("button", { name: button }).first().click();
   await (await waiting).setFiles(file);
 }
+
+/**
+ * Puts on the device what the page kept on 22 December 2026, when somebody had asked it to: a chat with a
+ * nickname for the first person, and square posters. It does not say yet whose the nickname is.
+ */
+export async function leaveEarlierWork(page: Page): Promise<void> {
+  const { name, buffer } = chatOf(40);
+  await page.evaluate(
+    ([name, text]) =>
+      new Promise<void>((done, failed) => {
+        const asking = indexedDB.open("loadout", 1);
+        asking.onupgradeneeded = () => asking.result.createObjectStore("drafts");
+        asking.onerror = () => failed(asking.error);
+        asking.onsuccess = () => {
+          const work = asking.result.transaction("drafts", "readwrite");
+          const at = Date.now() - 86_400_000;
+          const chat = { files: [new File([text], name, { type: "text/plain" })], way: { order: "auto" }, period: "all", compare: { kind: "halves" }, nicknames: { 0: "The birthday child" } };
+          work.objectStore("drafts").put({ version: 1, at, value: chat }, "chat");
+          work.objectStore("drafts").put({ version: 1, at, value: { off: ["versus"], colours: {}, format: "square", signed: true } }, "arrangement");
+          work.onerror = () => failed(work.error);
+          work.oncomplete = () => {
+            asking.result.close();
+            done();
+          };
+        };
+      }),
+    [name, buffer.toString("utf8")] as const,
+  );
+}

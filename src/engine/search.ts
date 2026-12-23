@@ -2,11 +2,21 @@
 // and what stands in quotation marks has to stand there exactly so.
 import { dayOf } from "./clock";
 import { type Days, placeOf } from "./findings";
+import { type Named, nameFinder } from "./names";
 import type { Chat, Kind } from "./types";
 import { fold } from "./words";
 
-export type Hit = { index: number; at: number; who: number; text: string; kind: Kind; marks: [from: number, to: number][] };
+/** `names` are the places in the text where somebody of this chat is named: they can be covered. */
+export type Hit = { index: number; at: number; who: number; text: string; kind: Kind; marks: [from: number, to: number][]; names: Named[] };
 export type Found = { total: number; hits: Hit[]; days: [day: number, count: number][]; people: [id: number, count: number][] };
+
+const finders = new WeakMap<Chat, (text: string) => Named[]>();
+/** Finds the people of this chat in a text. */
+function finderOf(chat: Chat): (text: string) => Named[] {
+  const finder = finders.get(chat) ?? nameFinder(chat.people.map((name, id) => ({ id, name })));
+  finders.set(chat, finder);
+  return finder;
+}
 
 function termsOf(query: string): string[] {
   const terms: string[] = [];
@@ -57,7 +67,7 @@ export function search(chat: Chat, query: string, days: Days, who?: number, most
     found.total += 1;
     const day = dayOf(message.at);
     perDay.set(day, (perDay.get(day) ?? 0) + 1);
-    if (found.hits.length < most) found.hits.push({ ...message, index, marks: marksOf(message.text, terms) });
+    if (found.hits.length < most) found.hits.push({ ...message, index, marks: marksOf(message.text, terms), names: finderOf(chat)(message.text) });
   }
   found.days = [...perDay];
   found.people = [...perPerson].sort((a, b) => b[1] - a[1]);
@@ -67,7 +77,7 @@ export function search(chat: Chat, query: string, days: Days, who?: number, most
 /** So many messages from one on. */
 export function read(chat: Chat, from: number, count: number): Hit[] {
   const start = Math.max(0, from);
-  return chat.messages.slice(start, start + count).map((message, offset) => ({ ...message, index: start + offset, marks: [] }));
+  return chat.messages.slice(start, start + count).map((message, offset) => ({ ...message, index: start + offset, marks: [], names: finderOf(chat)(message.text) }));
 }
 
 /** The first message at or after a moment. */

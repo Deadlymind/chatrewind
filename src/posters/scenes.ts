@@ -4,7 +4,7 @@ import { dayOf, weekdayOf } from "@/engine/clock";
 import type { Days, Findings, Part } from "@/engine/findings";
 import { type MediaKind, mediaKinds } from "@/engine/types";
 import { plural, t } from "@/i18n";
-import { fit, widthOf } from "./measure";
+import { fit, shorten, widthOf } from "./measure";
 import { inkOn, paint, peopleColours, type Scheme, type SchemeName, schemes } from "./palette";
 import * as say from "./say";
 import { type Anchor, type Scene, Sheet, torn } from "./sheet";
@@ -35,13 +35,20 @@ export const whoIs = (figures: Pick<Figures, "people">, look: Pick<Look, "names"
   return look.names && name ? name : look.nicknames[id]?.trim() || t("Member {number}", { number: id + 1 });
 };
 
+/** Nothing that somebody should read on a phone is smaller than this. */
+const readableSize = 26;
+
 /** A name in print, or a strip of tape over it. `y` is the middle. Returns its width. */
 function plate(sheet: Sheet, figures: Figures, look: Look, id: number, x: number, y: number, size: number, most: number, colour: string, anchor: Anchor = "start", tape?: string): number {
   const name = whoIs(figures, look, id);
-  if (!look.names) return sheet.tape(name, x, y, size * 0.92, most, anchor, tape, id % 2 ? 1.4 : -1.6);
-  const letters = fit(name, most, size, "display");
-  return sheet.text(name, x, y + letters * 0.35, { size: letters, face: "display", fill: colour, anchor, own: true });
+  const least = Math.min(size, readableSize);
+  if (!look.names) return sheet.tape(shorten(name, most - size * 1.2, least * 0.92, "text", 700), x, y, size * 0.92, most, anchor, tape, id % 2 ? 1.4 : -1.6);
+  const short = shorten(name, most, least, "display");
+  const letters = fit(short, most, size, "display");
+  return sheet.text(short, x, y + letters * 0.35, { size: letters, face: "display", fill: colour, anchor, own: true });
 }
+/** A name inside a sentence, which has two lines at most. */
+const inWords = (figures: Figures, look: Look, id: number): string => shorten(whoIs(figures, look, id), 22, 1, "text", 600);
 
 const place = (sheet: Sheet) => (sheet.height > 1500 ? { top: 176, title: 86, foot: 96 } : sheet.height > 1200 ? { top: 84, title: 78, foot: 72 } : { top: 70, title: 68, foot: 58 });
 
@@ -171,11 +178,24 @@ const day: Draw = (sheet, figures, look, scheme) => {
   const { day: when, total: count, order, each } = figures.day;
   const size = sheet.figure(say.number(count), edge, y + 34, inner, sheet.height > 1500 ? 380 : 290, scheme.figure);
   y += 34 + size * 0.735;
-  y = sheet.lines(look.dates ? t("messages on {date}", { date: say.date(when, true) }) : t("messages in a single day"), edge, y + 64, inner, 2, { size: 46, fill: scheme.note });
-  y = sheet.lines(each > 1 ? t("One dot for every {number} messages, one colour for each person", { number: each }) : t("One dot for each message, one colour for each person"), edge, y - 6, inner, 2, { size: 32, weight: 500, fill: scheme.note });
-  const base = foot(sheet, figures, look, scheme, { first: when, last: when });
+  y = sheet.lines(look.dates ? plural(count, "message on {date}", "messages on {date}", { date: say.date(when, true) }) : plural(count, "message in a single day", "messages in a single day"), edge, y + 64, inner, 2, { size: 46, fill: scheme.note });
+  // Whoever wrote most that day comes first. When there are more people than colours, the last colour is for all others.
   const colours = peopleColours(scheme.ground);
-  dots(sheet, { top: y, bottom: base - 34, x: edge, width: inner }, order.length, (index) => colours[Math.min(colours.length - 1, Math.max(0, figures.people.findIndex((person) => person.id === order[index])))]);
+  const wrote = new Map<number, number>();
+  for (const who of order) wrote.set(who, (wrote.get(who) ?? 0) + 1);
+  const ranks = new Map([...wrote].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([who], index) => [who, index]));
+  const own = colours.length - 1;
+  const key =
+    ranks.size <= colours.length
+      ? each > 1
+        ? t("One dot for every {number} messages, one colour for each person", { number: each })
+        : t("One dot for each message, one colour for each person")
+      : each > 1
+        ? t("One dot for every {number} messages. The {count} people who wrote most have a colour of their own.", { number: each, count: own })
+        : t("One dot for each message. The {count} people who wrote most have a colour of their own.", { count: own });
+  y = sheet.lines(key, edge, y - 6, inner, 2, { size: 32, weight: 500, fill: scheme.note });
+  const base = foot(sheet, figures, look, scheme, { first: when, last: when });
+  dots(sheet, { top: y, bottom: base - 34, x: edge, width: inner }, order.length, (index) => colours[Math.min(own, ranks.get(order[index]) ?? own)]);
 };
 
 /** Fills a field with one dot after the other, row by row, as large as they fit. */
@@ -196,10 +216,33 @@ function dots(sheet: Sheet, { top, bottom, x, width }: { top: number; bottom: nu
 
 const silence: Draw = (sheet, figures, look, scheme) => {
   const [gap] = figures.silences;
-  let y = head(sheet, t("The longest silence"), scheme) + 40;
-  const base = foot(sheet, figures, look, scheme, { first: dayOf(gap.from) + 1, last: dayOf(gap.to) - 1 }) - 44;
   const [from, to] = [dayOf(gap.from), dayOf(gap.to)];
-  const around = Math.min(9, Math.max(3, Math.round((to - from) * 0.35)));
+  const base = foot(sheet, figures, look, scheme, { first: Math.min(from + 1, to), last: Math.max(from, to - 1) }) - 44;
+  const seconds = (gap.to - gap.from) / 1000;
+  const days = Math.floor(seconds / 86_400);
+  const value = days >= 2 ? days : Math.round(seconds / 3600);
+  const unit = days >= 2 ? plural(days, "day", "days") : plural(value, "hour", "hours");
+  const wide = widthOf(String(value), "figure");
+  /** The figure and its unit beside it. `line` is what both stand on. */
+  const write = (size: number, line: number) => {
+    sheet.text(String(value), edge, line, { size, face: "figure", fill: scheme.figure });
+    const aside = edge + wide * size + 34;
+    sheet.text(unit, aside, line, { size: fit(unit, 1080 - aside - edge, Math.min(120, size * 0.36), "display"), face: "display", fill: scheme.text });
+  };
+  const moment = (at: number) => `${say.date(dayOf(at))}, ${say.clock(at)}`;
+
+  let y = head(sheet, t("The longest silence"), scheme) + 40;
+  let around = Math.min(9, Math.max(3, Math.round((to - from) * 0.35)));
+  // Between two busy weeks a silence of two days is a narrow gap. There the figure stands above the days, and not inside.
+  const isNarrow = ((base - y) * (to - from - 1)) / (to - from + 1 + 2 * around) < 300;
+  if (isNarrow) {
+    const size = Math.min(sheet.height > 1500 ? 330 : 250, 640 / wide);
+    write(size, y + size * 0.735);
+    y += size * 0.735;
+    if (look.dates) y = sheet.lines(t("{first} to {last}", { first: moment(gap.from), last: moment(gap.to) }), edge, y + 62, inner, 2, { size: 40, fill: scheme.note }) - 30;
+    y += 30;
+    around = Math.max(around, 5);
+  }
   const rows = to - from + 1 + 2 * around;
   const step = (base - y) / rows;
   const near = (day: number) => figures.perDay[day - figures.first] ?? 0;
@@ -207,25 +250,23 @@ const silence: Draw = (sheet, figures, look, scheme) => {
   const most = Math.max(1, ...shown);
   const bars = shown.map((count, index) => (count ? ([0, y + index * step + step * 0.16, 60 + 860 * Math.sqrt(count / most), Math.min(step * 0.68, 44)] as const) : undefined)).filter((bar) => bar !== undefined);
   sheet.boxes(sheet.rtl ? bars.map(([, top, w, h]) => [1080 - w, top, w, h] as const) : bars, scheme.calm);
+  if (isNarrow) {
+    // From the last word to the next one, to the minute: the rows are days.
+    const at = (moment: number) => y + (moment / 86_400_000 - from + around) * step;
+    sheet.rect(sheet.across(1080 - 40) - 16, at(gap.from), 32, at(gap.to) - at(gap.from), scheme.loud);
+    return;
+  }
   // The empty rows are the silence, drawn to scale. What there is to say about it stands inside.
   const top = y + (around + 1) * step;
   const bottom = y + (rows - around - 1) * step;
   const letters = Math.min(38, (bottom - top) * 0.09);
   if (look.dates) {
-    sheet.text(`${say.date(from)}, ${say.clock(gap.from)}`, edge, top + letters * 1.1, { size: letters, fill: scheme.note });
-    sheet.text(`${say.date(to)}, ${say.clock(gap.to)}`, edge, bottom - letters * 0.5, { size: letters, fill: scheme.note });
+    sheet.text(moment(gap.from), edge, top + letters * 1.1, { size: letters, fill: scheme.note });
+    sheet.text(moment(gap.to), edge, bottom - letters * 0.5, { size: letters, fill: scheme.note });
   }
-  y = top + (bottom - top) / 2;
-  const seconds = (gap.to - gap.from) / 1000;
-  const days = Math.floor(seconds / 86_400);
-  const value = days >= 2 ? days : Math.round(seconds / 3600);
-  const unit = days >= 2 ? plural(days, "day", "days") : plural(value, "hour", "hours");
   const room = bottom - top - (look.dates ? letters * 4.4 : 0);
-  const size = Math.min(room * 1.24, 430, 640 / widthOf(String(value), "figure"));
-  sheet.text(String(value), edge, y + size * 0.365, { size, face: "figure", fill: scheme.figure });
-  const aside = edge + widthOf(String(value), "figure") * size + 34;
-  const small = fit(unit, 1080 - aside - edge, Math.min(120, size * 0.36), "display");
-  sheet.text(unit, aside, y + size * 0.365, { size: small, face: "display", fill: scheme.text });
+  const size = Math.min(room * 1.24, 430, 640 / wide);
+  write(size, top + (bottom - top) / 2 + size * 0.365);
 };
 
 const streak: Draw = (sheet, figures, look, scheme) => {
@@ -284,7 +325,7 @@ const starter: Draw = (sheet, figures, look, scheme) => {
   const people = [...figures.people].sort((a, b) => b.starts - a.starts || a.id - b.id).filter((person) => person.starts);
   const [first] = people;
   let y = head(sheet, t("Who starts talking"), scheme);
-  y = sheet.lines(plural(first.starts, "{name} opened {number} of {total} conversations", "{name} opened {number} of {total} conversations", { number: say.number(first.starts), name: whoIs(figures, look, first.id), total: say.number(figures.conversations) }), edge, y + 50, inner, 2, { size: 42, fill: scheme.note, own: look.names });
+  y = sheet.lines(plural(first.starts, "{name} opened {number} of {total} conversations", "{name} opened {number} of {total} conversations", { number: say.number(first.starts), name: inWords(figures, look, first.id), total: say.number(figures.conversations) }), edge, y + 50, inner, 2, { size: 42, fill: scheme.note, own: look.names });
   const base = foot(sheet, figures, look, scheme);
   const shown = people.slice(0, 8);
   const [width, height] = [1080 - 80, base - y - 40];
@@ -315,12 +356,11 @@ const first: Draw = (sheet, figures, look, scheme) => {
   const duo = figures.people.length === 2;
   const list = [...figures.people].sort((a, b) => (duo ? a.reply - b.reply : b.firsts - a.firsts) || a.id - b.id).filter((person) => (duo ? person.reply >= 0 : person.firsts)).slice(0, 6);
   const [winner] = list;
-  const answered = figures.people.reduce((sum, person) => sum + person.firsts, 0);
   let y = head(sheet, duo ? t("Quickest to answer") : t("First to answer"), scheme);
-  const figure = duo ? say.shortLength(winner.reply) : say.percent(winner.firsts, answered);
+  const figure = duo ? say.shortLength(winner.reply) : say.percent(winner.firsts, figures.conversations);
   const size = sheet.figure(figure, edge, y + 34, inner, 270, scheme.figure);
   y += 34 + size * 0.735;
-  const name = whoIs(figures, look, winner.id);
+  const name = inWords(figures, look, winner.id);
   y = sheet.lines(duo ? t("is what {name} usually needs to write back", { name }) : t("of all conversations: {name} answered first", { name }), edge, y + 62, inner, 2, { size: 44, fill: scheme.note, own: look.names });
   const base = foot(sheet, figures, look, scheme);
   const top = y - 4;
@@ -430,7 +470,7 @@ const night: Draw = (sheet, figures, look, scheme) => {
   const size = sheet.figure(say.number(figures.nights.total), edge, y + 34, inner, sheet.height > 1500 ? 380 : 290, scheme.figure);
   y += 34 + size * 0.735;
   y = sheet.lines(plural(figures.nights.total, "message between midnight and five", "messages between midnight and five"), edge, y + 64, inner, 2, { size: 46, fill: scheme.note });
-  if (owl) y = sheet.lines(t("{number} of them from {name}", { number: say.number(owl.nights), name: whoIs(figures, look, owl.id) }), edge, y - 4, inner, 1, { size: 40, weight: 500, fill: scheme.note, own: look.names });
+  if (owl) y = sheet.lines(t("{number} of them from {name}", { number: say.number(owl.nights), name: inWords(figures, look, owl.id) }), edge, y - 4, inner, 1, { size: 40, weight: 500, fill: scheme.note, own: look.names });
   const base = foot(sheet, figures, look, scheme);
   const floor = base - 64;
   // A crescent, and one star for each message at the minute it was sent.
@@ -604,7 +644,7 @@ const versus: Draw = (sheet, figures, look) => {
     const facts = [
       t("{number} a day", { number: say.number(part.perDay, part.perDay >= 10 ? 0 : 1) }),
       t("Loudest at {time}", { time: say.hour(part.hour) }),
-      ...(part.reply >= 0 ? [t("Answers after {time}", { time: say.length(part.reply) })] : []),
+      ...(part.reply > 0 ? [t("Answers after {time}", { time: say.length(part.reply) })] : part.reply ? [] : [t("Answers within a minute")]),
       look.words && part.word ? t("Word: {word}", { word: part.word }) : plural(part.silent, "{number} silent day", "{number} silent days", { number: say.number(part.silent) }),
     ];
     const line = Math.min(56, (end - y) * 0.16);
@@ -645,7 +685,7 @@ export function draw(track: TrackId, figures: Figures, look: Look, colour: Schem
   return sheet.done();
 }
 
-const textsOf = (scenes: readonly Scene[]): string => scenes.flatMap((scene) => scene.shapes.flatMap((shape) => (shape.s === "text" ? [shape.text] : []))).join("\n");
+const textsOf = (scenes: readonly Scene[]): string[] => scenes.flatMap((scene) => scene.shapes.flatMap((shape) => (shape.s === "text" ? [shape.text] : [])));
 
 /**
  * Looks through everything that is written on some posters for names and words of the chat. This is
@@ -654,12 +694,12 @@ const textsOf = (scenes: readonly Scene[]): string => scenes.flatMap((scene) => 
  */
 export function readable(scenes: readonly Scene[], covered: readonly Scene[], figures: Figures): { names: number; words: number } {
   const [all, plain] = [textsOf(scenes), textsOf(covered)];
-  const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
+  const count = (texts: readonly string[], pattern: RegExp) => texts.reduce((sum, text) => sum + (text.match(pattern)?.length ?? 0), 0);
   const stands = (word: string) => {
-    if (!all.includes(word)) return false;
+    if (!all.some((text) => text.includes(word))) return false;
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu");
     return count(all, pattern) > count(plain, pattern);
   };
   const words = new Set([...figures.words.spans.map((span) => span.word), ...figures.words.top.map(([word]) => word), ...(figures.parts ?? []).flatMap((part) => part.word ?? [])]);
-  return { names: figures.people.filter((person) => stands(person.name)).length, words: [...words].filter(stands).length };
+  return { names: figures.people.filter(({ name }) => stands(name)).length, words: [...words].filter(stands).length };
 }

@@ -1,6 +1,7 @@
 // What is on the tape: every poster with its title, what exactly it counts, where on the tape
 // it belongs, the figures behind it, and the reason when there is nothing to show.
 import { DAY, dayOf } from "@/engine/clock";
+import { holdsName } from "@/engine/names";
 import { type Kind, mediaKinds } from "@/engine/types";
 import { plural, t } from "@/i18n";
 import type { SchemeName } from "./palette";
@@ -50,10 +51,10 @@ export const tracks: Record<TrackId, Track> = {
     means: (figures) => {
       const each = marksFor.total(figures);
       return figures.bars.size < 1
-        ? t("Every message in this period, from the first at the left to the last at the right. Notices such as “Ada joined” are left out.")
+        ? t("Every message in this period, from the first at the left to the last at the right. Calls and deleted messages count as well, notices such as “Ada joined” do not.")
         : each > 1
-          ? t("Every message in this period, one ray for every {number} days. Notices such as “Ada joined” are left out.", { number: each })
-          : t("Every message in this period, one ray for each day. Notices such as “Ada joined” are left out.");
+          ? t("Every message in this period, one ray for every {number} days. Calls and deleted messages count as well, notices such as “Ada joined” do not.", { number: each })
+          : t("Every message in this period, one ray for each day. Calls and deleted messages count as well, notices such as “Ada joined” do not.");
     },
     colour: "tomato",
     at: (figures) => figures.last,
@@ -143,15 +144,16 @@ export const tracks: Record<TrackId, Track> = {
     missing: (figures) => alone(figures) ?? (figures.people.length === 2 ? (figures.people.some((one) => one.reply >= 0) ? undefined : t("There were too few answers.")) : figures.people.some((one) => one.firsts) ? undefined : t("There were too few answers.")),
     brief: (figures) => {
       if (figures.people.length === 2) return say.shortLength(Math.min(...figures.people.filter((one) => one.reply >= 0).map((one) => one.reply)));
-      return say.percent(Math.max(...figures.people.map((one) => one.firsts)), figures.people.reduce((sum, one) => sum + one.firsts, 0));
+      return say.percent(Math.max(...figures.people.map((one) => one.firsts)), figures.conversations);
     },
     says: (figures, view) => {
       if (figures.people.length === 2) {
-        const [quick] = figures.people.filter((one) => one.reply >= 0).sort((a, b) => a.reply - b.reply);
-        return t("{name} usually answers after {time}", { name: person(figures, view, quick.id), time: say.length(quick.reply) });
+        const [quick] = figures.people.filter((one) => one.reply >= 0).sort((a, b) => a.reply - b.reply || a.id - b.id);
+        const name = person(figures, view, quick.id);
+        return quick.reply ? t("{name} usually answers after {time}", { name, time: say.length(quick.reply) }) : t("{name} usually answers within a minute", { name });
       }
-      const [best] = [...figures.people].sort((a, b) => b.firsts - a.firsts);
-      return t("{name} answers first in {share} of all conversations", { name: person(figures, view, best.id), share: say.percent(best.firsts, figures.people.reduce((sum, one) => sum + one.firsts, 0)) });
+      const [best] = [...figures.people].sort((a, b) => b.firsts - a.firsts || a.id - b.id);
+      return t("{name} answers first in {share} of all conversations", { name: person(figures, view, best.id), share: say.percent(best.firsts, figures.conversations) });
     },
     rows: (figures, view) => people(figures, view, (one) => one.firsts, (one) => (one.reply < 0 ? say.number(one.firsts) : `${say.number(one.firsts)} (${say.shortLength(one.reply)})`)),
   },
@@ -163,7 +165,7 @@ export const tracks: Record<TrackId, Track> = {
     missing: (figures) => alone(figures) ?? (figures.conversations ? undefined : t("No conversation began in this period.")),
     brief: (figures) => say.number(Math.max(...figures.people.map((one) => one.starts))),
     says: (figures, view) => {
-      const [best] = [...figures.people].sort((a, b) => b.starts - a.starts);
+      const [best] = [...figures.people].sort((a, b) => b.starts - a.starts || a.id - b.id);
       return plural(best.starts, "{name} opened {number} of {total} conversations", "{name} opened {number} of {total} conversations", { number: say.number(best.starts), name: person(figures, view, best.id), total: say.number(figures.conversations) });
     },
     rows: (figures, view) => people(figures, view, (one) => one.starts),
@@ -289,7 +291,7 @@ export const tracks: Record<TrackId, Track> = {
           kinds.map(({ kind, count }) => ({ name: countOf(kind, count), value: "" })),
           kinds.map(({ count }) => count),
         ),
-        ...(view.words ? under(t("Linked sites"), figures.links.sites.map(([site, count]) => ({ name: site, value: say.number(count) }))) : []),
+        ...(view.words ? under(t("Linked sites"), figures.links.sites.map(([site, count]) => ({ name: view.names || !holdsName(site, figures.people.map((one) => one.name)) ? site : t("An address with a name in it"), value: say.number(count) }))) : []),
         ...under(t("Who sent most"), people(figures, view, (one) => one.media + one.links).slice(0, 5)),
       ];
     },

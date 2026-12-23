@@ -1,8 +1,9 @@
 // Takes a message apart into words, emoji and links.
 
-/** Keycaps, flags, and pictures with their skin tones and joined families. */
-const emojiPattern = /[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\uFE0E]?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*/gu;
-const wordPattern = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
+/** Keycaps, flags (those of England, Scotland and Wales are written with letters behind a black flag), and pictures with their skin tones and joined families. */
+const emojiPattern = /[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|\p{Extended_Pictographic}(?!\uFE0E)\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*/gu;
+/** One word goes on after an apostrophe, after the signs that join or part letters in Persian and Hindi, and in a number: 10:30, 3,594, 24.12. */
+const wordPattern = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:(?:['’\u200c\u200d]|(?<=\p{N})[.,:/](?=\p{N}))[\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
 const linkPattern = /(?:https?:\/\/|www\.)[^\s<>"]+/gi;
 const mailPattern = /(?:^|\s)\S{1,128}@[^\s@]{1,255}\.\S+/g;
 /** Languages that write without spaces: Chinese, Japanese, Thai, Lao, Burmese, Khmer. */
@@ -23,8 +24,15 @@ export function wordsOf(text: string): string[] {
   return plain.match(wordPattern)?.filter((word) => !word.includes("\u20e3")) ?? [];
 }
 
+/** Some phones leave out the sign that says "as a picture": with it in its places, ❤ and ❤️ are one and the same. */
+const pictured = (mark: string): string =>
+  mark
+    .replaceAll("\uFE0F", "")
+    .replace(/^[#*0-9](?=\u20E3)/, "$&\uFE0F")
+    .replace(/(?!\p{Emoji_Presentation})\p{Extended_Pictographic}(?!\p{Emoji_Modifier})/gu, "$&\uFE0F");
+
 /** The signs for copyright and trade marks are pictures only when a letter for pictures follows them. */
-export const emojiOf = (text: string): string[] => (/[^\u0000-\u00ff]|\u20e3/.test(text) ? (text.match(emojiPattern) ?? []).filter((mark) => mark.length <= 64 && !/^[©®™]$/.test(mark)) : []);
+export const emojiOf = (text: string): string[] => (/[^\u0000-\u00ff]|\u20e3/.test(text) ? (text.match(emojiPattern) ?? []).filter((mark) => mark.length <= 64 && !/^[©®™]$/.test(mark)).map(pictured) : []);
 
 /** The sites that a text links to, without "www.". */
 export function sitesOf(text: string): string[] {

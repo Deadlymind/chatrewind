@@ -1,3 +1,4 @@
+import { DesignNote } from "@/design/DesignSwitch";
 import { ClearWork } from "@/text/ClearWork";
 import { pageMetadata } from "../site";
 import "../text.css";
@@ -13,7 +14,7 @@ export default function Page() {
       <dl className="answers">
         <div>
           <dt>The chat</dt>
-          <dd>It is held in the memory of this tab and forgotten when you close it. Only if you choose “Keep this chat on this device” does the file stay in the storage of this browser, until you clear it or open another one.</dd>
+          <dd>It is held in the memory of this tab and forgotten when you close it. Only if you choose “Keep this chat on this device” does the file stay in the storage of this browser, until you take it out, clear it here or keep another one. A chat that you send here from the share menu of a phone waits in the same storage until it has been opened.</dd>
         </div>
         <div>
           <dt>The posters</dt>
@@ -25,7 +26,10 @@ export default function Page() {
         </div>
         <div>
           <dt>The page itself</dt>
-          <dd>A copy is kept on this device so that it opens without a connection. The server that delivers it sees what every web server sees: an internet address, a time and the name of the page. There are no cookies, no counters and no advertising.</dd>
+          <dd>
+            <p>A copy is kept on this device so that it opens without a connection. The server that delivers it sees what every web server sees: an internet address, a time and the name of the page. There are no counters and no advertising.</p>
+            <DesignNote />
+          </dd>
         </div>
         <div>
           <dt>Clearing it</dt>

@@ -12,14 +12,14 @@
 }
 
 .top {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
   align-items: center;
   gap: 36px;
   min-height: var(--top);
   padding: 10px var(--side);
 }
 .top-name {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -51,9 +51,11 @@
   text-decoration-color: var(--tomato);
 }
 .top-actions {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-inline-start: auto;
 }
 .top-actions .ld-lang {
   height: 44px;
@@ -83,7 +85,7 @@
 }
 .top-menu {
   position: fixed;
-  inset: 66px 12px auto;
+  inset: calc(var(--top) + 6px) 12px auto;
   width: auto;
   border: 0;
   padding: 8px;
@@ -102,6 +104,12 @@
 .top-menu a[aria-current] {
   background: var(--butter);
   color: var(--navy);
+}
+/* No page of its own, so it stands a little apart. */
+.top-menu .top-design {
+  margin-top: 8px;
+  border-top: 2px solid var(--line);
+  font: 650 18px/1.2 var(--body);
 }
 
 .foot {
@@ -128,16 +136,38 @@
   outline-color: var(--butter);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1560px) {
   .top {
-    grid-template-columns: 1fr auto;
+    gap: 28px;
+  }
+  .top-pages {
+    column-gap: 22px;
+  }
+}
+@media (max-width: 980px) {
+  .top {
     gap: 12px;
     padding-block: 8px;
   }
-  .top-pages {
+  .top :is(.top-pages, .top-actions .ld-design) {
     display: none;
   }
   .top-more {
+    display: grid;
+  }
+}
+@media (min-width: 981px) {
+  .top-menu {
+    inset-inline-start: auto;
+    width: 360px;
+  }
+}
+/* In most languages the pages have longer names. */
+@media (max-width: 1240px) {
+  html:not([lang="en"]) .top :is(.top-pages, .top-actions .ld-design) {
+    display: none;
+  }
+  html:not([lang="en"]) .top-more {
     display: grid;
   }
 }
@@ -151,5 +181,39 @@
   }
   .top-actions {
     gap: 0;
+  }
+}
+@media (max-width: 380px) {
+  .top {
+    gap: 6px;
+    padding-inline: 14px 8px;
+  }
+  .top-name {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .top-name img {
+    width: 28px;
+    height: 28px;
+  }
+  .top-actions .ld-lang {
+    min-width: 38px;
+    padding-inline: 4px;
+  }
+  .top-button {
+    width: 38px;
+  }
+}
+@media (max-width: 340px) {
+  .top {
+    padding-inline-start: 10px;
+  }
+  .top-name {
+    gap: 6px;
+    font-size: 14.5px;
+  }
+  .top-name img {
+    width: 26px;
+    height: 26px;
   }
 }

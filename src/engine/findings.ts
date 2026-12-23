@@ -1,5 +1,6 @@
 // Everything the posters and the tables say about a stretch of a chat.
 import { DAY, HOUR, MINUTE, dayOf, monthsBetween, weekdayOf } from "./clock";
+import { namesOf } from "./names";
 import { stopWords } from "./stopwords";
 import { type Chat, type MediaKind, type Message, mediaKinds } from "./types";
 import { emojiOf, sitesOf, telling, withoutLinks, wordsOf } from "./words";
@@ -24,7 +25,7 @@ type Person = {
   starts: number;
   /** Conversations in which this person was the first to answer. */
   firsts: number;
-  /** Median seconds until this person answers somebody else, or -1. */
+  /** Median seconds until this person answers somebody else, or -1. 0 is an answer in the same minute, where the file knows only minutes. */
   reply: number;
   nights: number;
   emoji: number;
@@ -104,6 +105,14 @@ export function median(numbers: number[]): number {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/** Most phones write down the minute and not the second. A median between two such times would only pretend to know better. */
+function medianReply(seconds: number[], messages: readonly Message[]): number {
+  const middle = median(seconds);
+  if (middle < 0) return middle;
+  const exact = messages.reduce((sum, { at }) => sum + (at % MINUTE ? 1 : 0), 0);
+  return exact * 2 >= messages.length ? Math.max(1, middle) : Math.round(middle / 60) * 60;
+}
+
 /** Cuts a stretch into at most a dozen or so months, quarters or years. */
 export function spansOf({ first, last }: Days): Span[] {
   const months = monthsBetween(first, last);
@@ -122,10 +131,11 @@ class WordCounter {
   readonly tallies: Tally[];
   private readonly capitals = new Map<string, number>();
   private readonly all = new Map<string, number>();
-  private readonly names: ReadonlySet<string>;
+  /** Asked only about the words that are chosen: it takes longer than counting them. */
+  private readonly isName: (word: string) => boolean;
   constructor(size: number, people: readonly string[]) {
     this.tallies = Array.from({ length: size }, () => ({ texts: 0, words: new Map() }));
-    this.names = new Set(people.flatMap((name) => wordsOf(name).map((word) => word.toLowerCase())));
+    this.isName = namesOf(people);
   }
   add(place: number, words: readonly string[]): void {
     const tally = this.tallies[place];
@@ -134,7 +144,7 @@ class WordCounter {
     const seen = new Set<string>();
     for (const word of words) {
       const small = word.toLowerCase();
-      if (seen.has(small) || stopWords.has(small) || !telling(small) || this.names.has(small)) continue;
+      if (seen.has(small) || stopWords.has(small) || !telling(small)) continue;
       seen.add(small);
       tally.words.set(small, (tally.words.get(small) ?? 0) + 1);
       this.all.set(small, (this.all.get(small) ?? 0) + 1);
@@ -163,7 +173,7 @@ class WordCounter {
     const result: ({ word: string; messages: number } | undefined)[] = this.tallies.map(() => undefined);
     const used = new Set<string>();
     for (const { place, word, messages } of found) {
-      if (result[place] || used.has(word)) continue;
+      if (result[place] || used.has(word) || this.isName(word)) continue;
       used.add(word);
       result[place] = { word: this.written(word), messages };
     }
@@ -171,7 +181,12 @@ class WordCounter {
   }
   /** The words that stand in the most texts, and in more than one. */
   common(size: number): [string, number][] {
-    return top(this.all, size).flatMap(([word, texts]) => (texts > 1 ? [[this.written(word), texts]] : []));
+    const found: [string, number][] = [];
+    for (const [word, texts] of top(this.all, this.all.size)) {
+      if (texts < 2 || found.length === size) break;
+      if (!this.isName(word)) found.push([this.written(word), texts]);
+    }
+    return found;
   }
   /** With a capital if it nearly always had one. */
   private written(word: string): string {
@@ -314,10 +329,13 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     }
   }
   const tellingWords = counter.telling();
-  for (const person of people) person.reply = median(replies[person.id]);
+  for (const person of people) person.reply = medianReply(replies[person.id], messages);
 
   // A second, quick walk for the two places that depend on what the first one found.
   const topEmoji = top(emoji, 8);
+  const favourite = topEmoji[0]?.[0];
+  /** What each way of writing it begins with. */
+  const [sign] = favourite ?? "";
   const cells = week.flat();
   const cell = largest(cells);
   const emojiDays = perDay.map(() => 0);
@@ -325,7 +343,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
   for (let index = from; index < to; index += 1) {
     const { at, text } = messages[index];
     const day = dayOf(at);
-    if (topEmoji.length && text.includes(topEmoji[0][0])) emojiDays[day - days.first] += 1;
+    if (favourite && text.includes(sign) && emojiOf(text).includes(favourite)) emojiDays[day - days.first] += 1;
     if (weekdayOf(day) * 24 + Math.floor((at - day * DAY) / HOUR) === cell) cellDays[day - days.first] += 1;
   }
   const middle = (list: number[]) => list[list.length >> 1] ?? days.first;
@@ -360,7 +378,7 @@ export function find(chat: Chat, days: Days = daysOf(chat), progress?: (done: nu
     mediaTotal,
     links: { total: links, sites: top(sites, 5) },
     words: { total: words, spans: spans.flatMap((one, index) => (tellingWords[index] ? [{ ...one, ...tellingWords[index] }] : [])), top: counter.common(12) },
-    reply: median(allReplies),
+    reply: medianReply(allReplies, messages),
     places,
   };
 }
@@ -423,7 +441,7 @@ export function compare(chat: Chat, sides: Sides): [Part, Part] {
       for (const mark of emojiOf(text)) emoji.set(mark, (emoji.get(mark) ?? 0) + 1);
       if (text) counter.add(place, wordsOf(withoutLinks(text)));
     }
-    return { ...side, total: to - from, days, perDay: (to - from) / days.length, silent: days.filter((count) => !count).length, hour: largest(hours), reply: median(waits), nights, longest, who: largest(people), emoji: top(emoji, 1)[0]?.[0] };
+    return { ...side, total: to - from, days, perDay: (to - from) / days.length, silent: days.filter((count) => !count).length, hour: largest(hours), reply: medianReply(waits, chat.messages), nights, longest, who: largest(people), emoji: top(emoji, 1)[0]?.[0] };
   });
   const [first, second] = counter.telling();
   parts[0].word = first?.word;

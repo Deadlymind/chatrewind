@@ -42,7 +42,7 @@ describe("WhatsApp", () => {
   });
 
   test("skips days and hours that do not exist", () => {
-    const chat = open(["35/1/25, 12:03 - X: invalid", "29/2/25, 12:03 - X: invalid", "28/10/25, 13:00 pm - X: invalid", "10/28/25, 09:00 - Ada: hello"].join("\r"));
+    const chat = open(["35/1/25, 12:03 - X: invalid", "29/2/25, 12:03 - X: invalid", "28/10/25, 13:00 am - X: invalid", "10/28/25, 09:00 - Ada: hello"].join("\r"));
     expect([chat.skipped, chat.order, chat.messages.length]).toEqual([3, "mdy", 1]);
   });
 
@@ -70,8 +70,37 @@ describe("WhatsApp", () => {
     ["Tamil", "13/3/25, பிற்பகல் 9:05 - மாலா: ஆம்", "2025-03-13T21:05", "மாலா"],
     ["Czech", "13.03.25, 9:05 odp. - Eva: ahoj", "2025-03-13T21:05", "Eva"],
     ["Albanian", "13.3.25, 9:05 MD - Mira: po", "2025-03-13T21:05", "Mira"],
+    ["Swedish", "2025-03-13 9:05 em - Elsa: hej", "2025-03-13T21:05", "Elsa"],
+    ["Uzbek", "13/03/25, 9:05 TK - Aziz: ha", "2025-03-13T21:05", "Aziz"],
+    ["Canadian", "[2025-03-13 21 h 05 min 09 s] Luc: allô", "2025-03-13T21:05", "Luc"],
+    ["Burmese", "၁၃-၃-၂၅ ၂၁:၀၅ - မေ: ဟုတ်", "2025-03-13T21:05", "မေ"],
+    ["Korean, with a short year,", "25. 3. 13. 오후 9:05 - 지은: 응", "2025-03-13T21:05", "지은"],
+    ["American, with a clock of 24 hours,", "3/13/25, 21:05 PM - Ada: yes", "2025-03-13T21:05", "Ada"],
   ])("reads the way %s phones write a time", (_, line, at, name) => {
     expect(lines(open(line))[0].slice(0, 2)).toEqual([at, name]);
+  });
+
+  test("finds the year when it comes first and is short", () => {
+    // Seven days in a row. Read as days, 25/3/13 would be the 25th of March 2013, and the next line a year later.
+    const lined = ["25/3/28", "25/3/29", "25/3/30", "25/3/31", "25/4/1", "25/4/2", "25/4/3"].map((date) => `${date}, 21:05 - Ane: kaixo`).join("\n");
+    const chat = open(lined);
+    expect([chat.order, lines(chat)[0][0], lines(chat)[6][0]]).toEqual(["ymd", "2025-03-28T21:05", "2025-04-03T21:05"]);
+    // The same signs, and a chat that goes on for years on the same day of the month: there the day comes first.
+    expect(open(["25/3/13", "25/4/13", "26/4/13", "27/4/13"].map((date) => `${date}, 21:05 - Ann: hello`).join("\n")).order).toBe("dmy");
+  });
+
+  test("somebody can say that the year comes first", () => {
+    expect(lines(open("10/11/12, 09:00 - Ann: hello", "a.txt", { order: "ymd" }))[0][0]).toBe("2010-11-12T09:00");
+  });
+
+  test("a file that was put together out of two kinds of dates", () => {
+    const chat = open("13/02/2025, 14:05 - Ada: one\n14/02/2025, 14:06 - Ben: two\n[3/2/25, 2:07:11 PM] Ada: three\n[3/13/25, 2:08:11 PM] Ben: four");
+    expect([lines(chat).map(([at]) => at), chat.skipped]).toEqual([["2025-02-13T14:05", "2025-02-14T14:06", "2025-03-02T14:07", "2025-03-13T14:08"], 0]);
+  });
+
+  test("a file that begins with the newest message is turned round, also within one minute", () => {
+    const chat = open("12/03/2025, 14:06 - Ben: third\n12/03/2025, 14:05 - Ada: second\n12/03/2025, 14:05 - Ben: first");
+    expect(chat.messages.map(({ text }) => text)).toEqual(["first", "second", "third"]);
   });
 
   test("a name that begins like the word for the afternoon stays a name", () => {
@@ -219,6 +248,18 @@ describe("other apps", () => {
     expect([english.title, lines(english)[0]]).toEqual(["Hikers", ["2025-03-12T14:05", "Ada", "text", "hello"]]);
   });
 
+  test("KakaoTalk: who came and who left is no message and no part of one", () => {
+    const computer = open("여행 님과 카카오톡 대화\n저장한 날짜 : 2025-03-20 10:00:00\n\n--------------- 2025년 3월 12일 수요일 ---------------\n[지우] [오후 2:05] 안녕하세요\n[민준] [오후 2:06] 사진\n민준님이 나갔습니다.\n--------------- 2025년 3월 13일 목요일 ---------------\n[지우] [오전 12:07] 밤", "talk.txt");
+    expect(lines(computer).map(([at, name, kind, text]) => [at, name, kind, text])).toEqual([
+      ["2025-03-12T14:05", "지우", "text", "안녕하세요"],
+      ["2025-03-12T14:06", "민준", "photo", ""],
+      ["2025-03-13T00:07", "지우", "text", "밤"],
+    ]);
+    expect([computer.title, computer.notices]).toEqual(["여행", 1]);
+    // The phone writes the number of members behind the name of a group.
+    expect(open("여행 5 카카오톡 대화\n저장한 날짜 : 2025년 3월 20일 오전 10:00\n\n\n2025년 3월 12일 오후 2:05\n2025년 3월 12일 오후 2:05, 지우 : 안녕", "KakaoTalkChats.txt").title).toBe("여행");
+  });
+
   test("KakaoTalk: reads the day from its separator", () => {
     const chat = open("산악회 님과 카카오톡 대화\n저장한 날짜 : 2025-03-12 14:05:00\n\n--------------- 2025년 3월 12일 수요일 ---------------\n[민수] [오후 2:05] 안녕\n--------------- 2025년 3월 13일 목요일 ---------------\n[민수] [오전 9:05] 좋은 아침", "kakao.txt");
     expect(chat.source).toBe("kakao");
@@ -298,6 +339,34 @@ describe("files", () => {
     // Somebody sent the same twice within a minute: that stands twice in each of the files.
     const twice = await openFiles([file("a.txt", `${chat}\n[25.09.2025, 12:03:00] Sal: ok`), file("b.txt", `${chat}\n[25.09.2025, 12:03:00] Sal: ok`)], auto);
     expect("chat" in twice && twice.chat.messages.length).toBe(3);
+  });
+
+  const joined = async (...texts: string[]) => {
+    const opened = await openFiles(texts.map((text, index) => file(`${index}.txt`, text)), auto);
+    if (!("chat" in opened)) throw new Error("asked for a chat");
+    return opened.chat;
+  };
+  test("an iPhone and an Android phone export the same chat: every message counts once", async () => {
+    const iphone = "[12/03/2025, 14:05:41] Ada: hello\n[12/03/2025, 14:05:58] Ada: hello\n‎[12/03/2025, 14:06:02] Ben: ‎image omitted\n[13/03/2025, 23:59:59] Ben: good night";
+    const android = "12/03/2025, 14:05 - Ada: hello\n12/03/2025, 14:05 - Ada: hello\n12/03/2025, 14:06 - Ben: IMG-20250312-WA0001.jpg (file attached)\nour tent\n14/03/2025, 00:00 - Ben: good night\n14/03/2025, 09:30 - Ada: later";
+    // The seconds come from the iPhone, the line below the photo from the other phone, and midnight parts the same message in two.
+    const whole = [
+      ["14:05:41", "Ada", "text", "hello"],
+      ["14:05:58", "Ada", "text", "hello"],
+      ["14:06:02", "Ben", "photo", "our tent"],
+      ["23:59:59", "Ben", "text", "good night"],
+      ["09:30:00", "Ada", "text", "later"],
+    ];
+    for (const texts of [[iphone, android], [android, iphone]]) {
+      const { messages, people } = await joined(...texts);
+      expect(messages.map(({ at, who, kind, text }) => [new Date(at).toISOString().slice(11, 19), people[who], kind, text])).toEqual(whole);
+    }
+  });
+
+  test("a message that was changed or deleted between two exports counts once, as it was last", async () => {
+    const early = "12/03/2025, 14:05 - Ada: see you\n12/03/2025, 14:06 - Ben: fine\n12/03/2025, 14:07 - Ada: at nine";
+    const late = "12/03/2025, 14:05 - Ada: This message was deleted\n12/03/2025, 14:06 - Ben: fine\n12/03/2025, 14:07 - Ada: at ten <This message was edited>\n13/03/2025, 14:07 - Ben: until then";
+    for (const texts of [[early, late], [late, early]]) expect((await joined(...texts)).messages.map(({ kind, text }) => [kind, text])).toEqual([["deleted", ""], ["text", "fine"], ["text", "at ten"], ["text", "until then"]]);
   });
 
   test("says what is wrong", async () => {

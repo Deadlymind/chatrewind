@@ -16,16 +16,17 @@ const portion = 60;
 const kindName = (kind: Kind): string =>
   ({ text: "", photo: t("Photo"), video: t("Video"), voice: t("Voice message"), sticker: t("Sticker"), gif: "GIF", file: t("File"), media: t("Attachment"), contact: t("Contact"), place: t("Location"), poll: t("Poll"), call: t("Call"), deleted: t("Deleted message") })[kind];
 
-function marked({ text, marks }: Hit): ReactNode {
-  if (!marks.length) return text;
-  let at = 0;
-  const pieces: ReactNode[] = [];
-  for (const [from, to] of marks) {
-    pieces.push(text.slice(at, from), <mark key={from}>{text.slice(from, to)}</mark>);
-    at = to;
-  }
-  pieces.push(text.slice(at));
-  return pieces;
+/** What was written, with the hits marked. `cover` says what stands in place of a name as long as names are covered. */
+function written({ text, marks, names }: Hit, cover?: (id: number) => string): ReactNode {
+  const covered = cover ? names : [];
+  if (!marks.length && !covered.length) return text;
+  const edges = [...new Set([0, text.length, ...marks.flat(), ...covered.flatMap(([from, to]) => [from, to])])].filter((at) => !covered.some(([from, to]) => at > from && at < to)).sort((a, b) => a - b);
+  return edges.slice(1).map((to, index) => {
+    const from = edges[index];
+    const name = covered.find(([start]) => start === from);
+    const piece = name && cover ? <span className="message-name">{cover(name[2])}</span> : text.slice(from, to);
+    return marks.some(([start, end]) => start < to && end > from) ? <mark key={from}>{piece}</mark> : <Fragment key={from}>{piece}</Fragment>;
+  });
 }
 
 type Props = {
@@ -191,7 +192,7 @@ export function Messages({ tape, figures, look, moment, open, go, setHits }: Pro
                   <b>{whoIs(figures, look, hit.who)}</b>
                   <time>{say.clock(hit.at)}</time>
                 </span>
-                <span className="message-text">{hit.text ? marked(hit) : <i>{kindName(hit.kind)}</i>}</span>
+                <span className="message-text">{hit.text ? written(hit, look.names ? undefined : (id) => whoIs(figures, look, id)) : <i>{kindName(hit.kind)}</i>}</span>
               </>
             );
             return (

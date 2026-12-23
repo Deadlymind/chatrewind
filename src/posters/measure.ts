@@ -31,6 +31,25 @@ export function widthOf(text: string, face: Face, weight = 500): number {
 /** The largest size, up to `most`, at which the text is not wider than `width`. */
 export const fit = (text: string, width: number, most: number, face: Face, weight?: number): number => Math.min(most, width / Math.max(0.01, widthOf(text, face, weight)));
 
+/** What a reader takes for one letter: a flag or a joined emoji is not cut in two. */
+const lettersOf = (text: string): string[] => (typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(({ segment }) => segment) : [...text]);
+
+/**
+ * Cuts a name that would otherwise be printed smaller than `least`, and could not be read any
+ * more. A telephone number loses its beginning: there all of them are alike.
+ */
+export function shorten(text: string, width: number, least: number, face: Face, weight?: number): string {
+  const fits = (one: string) => widthOf(one, face, weight) * least <= width;
+  if (fits(text)) return text;
+  const letters = lettersOf(text);
+  const isNumber = !/\p{L}/u.test(text);
+  for (let count = letters.length - 1; count > 1; count -= 1) {
+    const cut = isNumber ? `…${letters.slice(-count).join("").trimStart()}` : `${letters.slice(0, count).join("").trimEnd()}…`;
+    if (fits(cut)) return cut;
+  }
+  return `${letters[0]}…`;
+}
+
 /** Breaks a text into lines. Languages without spaces break between any two letters. */
 function wrap(text: string, width: number, size: number, face: Face, weight?: number): string[] {
   const words = text.split(/\s+/).flatMap((word) => (wide.test(word) && !/[\uac00-\ud7a3]/.test(word) ? [...word].map((letter, index) => (index ? letter : ` ${letter}`)) : [` ${word}`]));

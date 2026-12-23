@@ -1,5 +1,6 @@
 // Posters as files. The list of shapes that the page shows as SVG is painted on a canvas.
 import { makeZip } from "@/engine/zip";
+import { picture } from "@/kit";
 import { type Face, setRuler } from "./measure";
 import type { Scene } from "./sheet";
 
@@ -88,26 +89,6 @@ export function askRealLetters(): void {
   again();
 }
 
-/**
- * Chrome packs a picture only while the page has nothing else to do, and puts it off for seconds when there
- * is always something. Whoever saves a poster is waiting for it: after a moment it is packed at once.
- */
-const pack = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
-  new Promise((resolve) => {
-    const late = setTimeout(() => {
-      const [kind, content] = canvas.toDataURL("image/png").split(",");
-      if (!kind.startsWith("data:image/png")) return;
-      const signs = atob(content);
-      const bytes = new Uint8Array(signs.length);
-      for (let at = 0; at < bytes.length; at += 1) bytes[at] = signs.charCodeAt(at);
-      resolve(new Blob([bytes], { type: "image/png" }));
-    }, 400);
-    canvas.toBlob((blob) => {
-      clearTimeout(late);
-      resolve(blob);
-    }, "image/png");
-  });
-
 export async function paintPoster(scene: Scene): Promise<Blob> {
   const letters = lettersOf();
   const needed = new Map<string, { face: Face; weight: number; text: string }>();
@@ -160,11 +141,12 @@ export async function paintPoster(scene: Scene): Promise<Blob> {
       context.restore();
     }
   }
-  const blob = await pack(canvas);
-  // Gives the memory back at once: a dozen of these are made in a row.
-  canvas.width = 0;
-  if (!blob) throw new Error("no picture");
-  return blob;
+  try {
+    return await picture(canvas);
+  } finally {
+    // Gives the memory back at once: a dozen of these are made in a row.
+    canvas.width = 0;
+  }
 }
 
 /** All posters in one ZIP, numbered in their order. Reports after each picture. */

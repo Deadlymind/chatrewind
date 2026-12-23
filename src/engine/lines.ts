@@ -8,7 +8,7 @@ import type { DayOrder, Entry, Kind, Order, Reading, Source } from "./types";
 type Piece = { stamp: Stamp; name: string; raw: string };
 type Found = Omit<Reading, "title">;
 /** Finds out what a message is, or that it is none. */
-type Sorter = (raw: string) => { kind: Kind; text: string } | undefined;
+type Sorter = (raw: string) => Pick<Entry, "kind" | "text" | "edited"> | undefined;
 
 /** The end of a line with the phone's signs still in it, counted from the back. */
 function rawTail(line: string, length: number): string {
@@ -33,8 +33,8 @@ function finish(pieces: Piece[], notices: number, source: Source, order: Order, 
   const entries: Entry[] = [];
   let skipped = 0;
   let unsigned = notices;
-  for (const { stamp, name, raw } of pieces) {
-    const at = momentOf(stamp, used);
+  for (const [index, { stamp, name, raw }] of pieces.entries()) {
+    const at = momentOf(stamp, order === "auto" ? (guess.each?.[index] ?? used) : used);
     if (at === undefined) {
       skipped += 1;
       continue;
@@ -135,6 +135,8 @@ const kakaoDay = /^-{4,}\s*(\d{4})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})\D.*-{4,}$/;
 /** The same in English: "---- Wednesday, March 12, 2025 ----". */
 const kakaoEnglish = /^-{4,}\s*[a-z]+,\s([a-z]{3})[a-z]*\s(\d{1,2}),\s(\d{4})\s*-{4,}$/i;
 const kakaoLine = /^\[([^\]]{1,80})\] \[([^\]]{3,20})\] (.*)$/;
+/** On a computer KakaoTalk writes without a time who came and went: "민준님이 나갔습니다." */
+const kakaoNotice = /^(?:.{1,80}님(?:이|을|께서) .{0,200}(?:나갔습니다|들어왔습니다|초대(?:했|하였)습니다|내보냈습니다|되었습니다)|채팅방 관리자가 메시지를 가렸습니다|.{1,80} (?:left|joined|entered|invited .{1,200} to) (?:this|the) chat ?room)\.?$/i;
 /** On a phone KakaoTalk writes the whole date on every line, and once more above each day. */
 const koreanDay = /^\s*\d{4}년 \d{1,2}월 \d{1,2}일 .요일\s*$/;
 
@@ -170,14 +172,15 @@ export function readDailyLines(source: string, order: Order): Found | undefined 
     } else if (time >= 0) {
       notices += 1;
       last = undefined;
-    } else if (last && raw.trim()) last.raw += `\n${raw}`;
+    } else if (isKakao && kakaoNotice.test(line.trim())) notices += 1;
+    else if (last && raw.trim()) last.raw += `\n${raw}`;
   }
   const unquoted = (text: string) => (/^"[^"]*\n[\s\S]*"$/.test(text) ? text.slice(1, -1) : text);
   return pieces.length ? finish(pieces, notices, isKakao ? "kakao" : "line", order, (raw) => kindOfWords(unquoted(raw))) : undefined;
 }
 
 /** LINE and KakaoTalk say in the first line whose chat it is. */
-const titles = [/^\[LINE\] Chat history (?:with|in) (.+)$/i, /^\[LINE\] (.+)とのトーク履歴$/, /^\[LINE\] ?[與与和](.+)的聊天[記记][錄录]$/, /^(.+?) ?님과 카카오톡 대화$/, /^KakaoTalk Chats with (.+)$/i];
+const titles = [/^\[LINE\] Chat history (?:with|in) (.+)$/i, /^\[LINE\] (.+)とのトーク履歴$/, /^\[LINE\] ?[與与和](.+)的聊天[記记][錄录]$/, /^(.+?) ?님과 카카오톡 대화$/, /^(.+?)(?: \d+)? 카카오톡 대화$/, /^KakaoTalk Chats with (.+)$/i, /^(.+?)(?: \d+)? KakaoTalk Chats$/i];
 export function titleIn(text: string): string {
   const line = bare(text.slice(0, 300).split("\n")[0]).trim();
   for (const pattern of titles) {

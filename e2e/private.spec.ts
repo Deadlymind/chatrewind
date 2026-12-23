@@ -2,7 +2,7 @@
 // and what stays on this device once the tab is closed.
 import { expect, type Page, test } from "@playwright/test";
 import { listZip } from "../src/engine/zip";
-import { chatOf, openChat, people, row, saved, stampOf, textFile } from "./chats";
+import { chatOf, leaveEarlierWork, openChat, people, row, saved, stampOf, textFile } from "./chats";
 import { settle, shoot, watch } from "./site";
 
 const hour = 3_600_000;
@@ -56,6 +56,8 @@ const stored = (page: Page): Promise<string[]> =>
   });
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
+/** The sample has gone, and a chat is on the tape. */
+const opened = (page: Page) => expect(page.locator(".label[data-sample]")).toHaveCount(0);
 const about = (page: Page) => page.getByRole("button", { name: "About this chat" });
 const keepIt = (page: Page) => page.getByRole("checkbox", { name: /Keep this chat on this device/ });
 async function keep(page: Page) {
@@ -118,11 +120,13 @@ test("a nickname that says a name is told, like the name itself", async ({ page 
   await page.goto("/editor/");
   await settle(page);
   await openChat(page, chatOf(60));
+  await opened(page);
   await expect(page.locator(".save-check")).toHaveText("No name and no word can be read");
   await nickname(page, "Quentin", "Big Q");
   await expect(page.locator(".deck-stage")).toContainText("Big Q");
   await expect(page.locator(".save-check")).toHaveText("No name and no word can be read");
-  await nickname(page, "Quentin", "Quentin the Great");
+  await nickname(page, "Rosalind", "Quentins aunt");
+  await expect(page.locator(".deck-stage")).toContainText("Quentins aunt");
   await expect(page.locator(".save-check")).toHaveText("Can be read: 1 name");
 });
 
@@ -165,32 +169,15 @@ test("a chat that is kept stays until it is taken out, and even that can be undo
 test("a chat that was kept by an earlier version of the page still opens", async ({ page }) => {
   await page.goto("/privacy/");
   await settle(page);
-  const { name, buffer } = chatOf(40);
-  await page.evaluate(
-    ([name, text]) =>
-      new Promise<void>((done, failed) => {
-        const asking = indexedDB.open("loadout", 1);
-        asking.onupgradeneeded = () => asking.result.createObjectStore("drafts");
-        asking.onerror = () => failed(asking.error);
-        asking.onsuccess = () => {
-          const work = asking.result.transaction("drafts", "readwrite");
-          // As it was written until 23 December 2026: it does not say whose the nicknames are.
-          const value = { files: [new File([text], name, { type: "text/plain" })], way: { order: "auto" }, period: "all", compare: { kind: "halves" }, nicknames: { 0: "The birthday child" } };
-          work.objectStore("drafts").put({ version: 1, at: Date.now() - 86_400_000, value }, "chat");
-          work.oncomplete = () => {
-            asking.result.close();
-            done();
-          };
-        };
-      }),
-    [name, buffer.toString("utf8")] as const,
-  );
+  await leaveEarlierWork(page);
   await page.goto("/editor/");
   await expect(title(page)).toHaveText("Your chat");
   await row(page, "share").getByRole("button", { name: /Who wrote how much/ }).first().click();
   await expect(page.locator(".deck-stage")).toContainText("The birthday child");
   await about(page).click();
   await expect(keepIt(page)).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a nickname stays with its person when the dates are read in another way", async ({ page }) => {
@@ -210,7 +197,8 @@ test("a nickname stays with its person when the dates are read in another way", 
   const share = (name: string) => page.locator(".figures-list > div").filter({ hasText: name }).locator("dd");
   await expect(share("The captain")).toContainText("33");
   await about(page).click();
-  await page.getByRole("radio", { name: "Month first", exact: true }).check();
+  // Not check(): the choice shows as soon as the file has been read again.
+  await page.getByRole("radio", { name: "Month first", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".label-facts")).toContainText("15 messages");
   await expect(share("The captain")).toContainText(/^3(?!\d)/);

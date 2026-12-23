@@ -709,6 +709,9 @@ button.only-phone {
 .message-text i {
   color: var(--muted);
 }
+.message-name {
+  font-weight: 700;
+}
 .message > button:hover {
   background: var(--ground);
 }
@@ -1182,7 +1185,7 @@ button.only-phone {
   }
 }
 /* Too narrow for keys beside the poster. They lie in one row each, */
-@media (max-width: 879px), (max-width: 999px) and (min-height: 820px) {
+@media (max-width: 879px), (max-width: 999px) and (min-height: 820px), (max-width: 1279px) and (max-aspect-ratio: 1 / 1) {
   .studio :is(.formats, .colours) {
     grid-area: auto;
     align-self: stretch;
@@ -1206,7 +1209,7 @@ button.only-phone {
   }
 }
 /* above the poster when the screen stands upright, */
-@media (min-width: 760px) and (max-width: 999px) and (min-height: 820px) {
+@media (min-width: 760px) and (max-width: 999px) and (min-height: 820px), (min-width: 1000px) and (max-width: 1279px) and (max-aspect-ratio: 1 / 1) {
   .studio :is(.formats, .colours) {
     grid-area: stage;
     align-self: start;
@@ -1219,7 +1222,7 @@ button.only-phone {
     height: 44px;
   }
   .studio .stage {
-    width: min(100cqw - 44px, (100cqh - 142px) * var(--shape));
+    width: min(100cqw - 32px, (100cqh - 142px) * var(--shape));
   }
   .leaf {
     align-self: start;

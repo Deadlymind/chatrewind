@@ -77,7 +77,7 @@ for (const [language, long] of Object.entries(longWords)) {
     const waiting = page.waitForEvent("filechooser");
     await page.locator(".label-open").click();
     await (await waiting).setFiles(longChat(long));
-    await expect(page.locator(".label-facts")).toContainText(/2(?!\d)/);
+    await expect(page.locator(".label[data-sample]")).toHaveCount(0);
     for (const which of [0, 1]) await page.locator(".switches .switch").nth(which).click();
     await expect(page.locator("h1")).toHaveText("Long");
     await expect(page.locator('.rise[data-track="words"]')).toHaveCount(1);

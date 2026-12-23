@@ -48,7 +48,7 @@ export function Guide({ english }: { english: Sample }) {
         <dl className="facts">
           <div>
             <dt>Day or month first</dt>
-            <dd>1/2/25 can be the first of February or the second of January. The order that does not jump back in time is taken. You can choose the other one, and the file is read again.</dd>
+            <dd>1/2/25 can be the first of February or the second of January. The order that does not jump back in time is taken. You can choose another one, and the file is read again.</dd>
           </div>
           <div>
             <dt>Lines that are not messages</dt>
@@ -60,11 +60,15 @@ export function Guide({ english }: { english: Sample }) {
           </div>
           <div>
             <dt>Times</dt>
-            <dd>Times are taken as your phone wrote them. Nothing is moved to another time zone.</dd>
+            <dd>Times are taken as your phone wrote them. Nothing is moved to another time zone. When summer time ends, the clock shows one hour of the night twice, and the messages of these two hours stand mixed.</dd>
+          </div>
+          <div>
+            <dt>Words</dt>
+            <dd>A word goes on to the next space or hyphen. A number or a time such as 10:30 is one word, a link or a mail address is none. Chinese, Japanese and Thai are written without spaces: there the browser says where a word ends.</dd>
           </div>
           <div>
             <dt>Several files</dt>
-            <dd>Open two exports of the same chat together and they are joined. What is in both counts once.</dd>
+            <dd>Open two exports of the same chat together and they are joined. What is in both counts once, also when one comes from an iPhone and the other from an Android phone. People need the same names in both files, and both phones the same time of day.</dd>
           </div>
         </dl>
       </section>

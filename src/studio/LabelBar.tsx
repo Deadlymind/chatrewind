@@ -1,20 +1,18 @@
 "use client";
 import { FolderOpen, Redo2, SlidersHorizontal, Undo2 } from "lucide-react";
 import type { Contents } from "@/engine/protocol";
-import type { Order, Source } from "@/engine/types";
+import type { DayOrder, Order, Source } from "@/engine/types";
 import { plural, t } from "@/i18n";
 import * as say from "@/posters/say";
 import type { Figures } from "@/posters/scenes";
+import { shownTitle } from "./covering";
 import { Menu } from "./Menu";
 import { isLong, type Period } from "./period";
 import { Switch } from "./Switch";
 
 export type Seen = { names: boolean; words: boolean; dates: boolean };
-const orders: [Order, () => string][] = [
-  ["auto", () => t("Automatic")],
-  ["dmy", () => t("Day first")],
-  ["mdy", () => t("Month first")],
-];
+const orderName = (order: DayOrder): string => ({ dmy: t("Day first"), mdy: t("Month first"), ymd: t("Year first") })[order];
+const orders = ["auto", "dmy", "mdy", "ymd"] as const satisfies readonly Order[];
 const sourceName = (source: Source): string => ({ whatsapp: "WhatsApp", telegram: "Telegram", meta: t("Messenger or Instagram"), line: "LINE", kakao: "KakaoTalk", signal: "Signal", text: t("Text file"), table: t("Table") })[source];
 
 type Props = {
@@ -56,6 +54,7 @@ export function HistoryKeys({ history, className }: { history: History; classNam
 /** The label of the cassette: what is on it, what of it may be seen, and how it was read. */
 export function LabelBar({ contents, figures, sample, period, choosePeriod, seen, see, order, chooseOrder, askColumns, keep, setKeep, pick, eject, history }: Props) {
   const long = isLong(contents);
+  const title = shownTitle(contents, seen.names);
   const facts = [
     plural(figures.total, "{number} message", "{number} messages", { number: say.number(figures.total) }),
     plural(figures.people.length, "{number} person", "{number} people", { number: say.number(figures.people.length) }),
@@ -64,8 +63,8 @@ export function LabelBar({ contents, figures, sample, period, choosePeriod, seen
   return (
     <header className="label" data-sample={sample || undefined}>
       <div className="label-name">
-        <h1 data-user-content="" title={contents.title || undefined}>
-          {contents.title || t("Your chat")}
+        <h1 data-user-content="" title={title || undefined}>
+          {title || t("Your chat")}
         </h1>
         <ul className="label-facts" data-user-content="">
           {(sample ? [t("A made-up club"), ...facts] : [...facts, sourceName(contents.source)]).map((fact) => (
@@ -109,10 +108,10 @@ export function LabelBar({ contents, figures, sample, period, choosePeriod, seen
               {contents.order ? (
                 <fieldset className="menu-part">
                   <legend>Dates in this file</legend>
-                  {orders.map(([value, name]) => (
+                  {orders.map((value) => (
                     <label key={value} className="menu-choice">
                       <input type="radio" name="order" value={value} checked={order === value} onChange={() => chooseOrder(value)} />
-                      <span>{value === "auto" ? `${name()} (${contents.order === "mdy" ? t("Month first") : t("Day first")})` : name()}</span>
+                      <span>{value !== "auto" ? orderName(value) : contents.order ? `${t("Automatic")} (${orderName(contents.order)})` : t("Automatic")}</span>
                     </label>
                   ))}
                 </fieldset>
@@ -126,7 +125,7 @@ export function LabelBar({ contents, figures, sample, period, choosePeriod, seen
                 <input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
                 <span>
                   <strong>Keep this chat on this device</strong>
-                  <small>It stays in the storage of this browser until you clear it. Without this it is forgotten when you close the tab.</small>
+                  <small>It stays in the storage of this browser until you take it out or keep another one. Without this it is forgotten when you close the tab.</small>
                 </span>
               </label>
               <button type="button" className="menu-item" onClick={eject}>

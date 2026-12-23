@@ -126,6 +126,7 @@ export class Winder {
     }
     this.speed = speed;
     this.become("glide");
+    this.show();
     this.run();
   }
 
@@ -146,6 +147,8 @@ export class Winder {
     this.time = 0;
     this.duration = duration ?? clamp(0.3 + Math.sqrt(way) * 0.055, 0.35, 1.3);
     this.become("wind");
+    // Whoever asks before the first step hears already where it goes.
+    this.show();
     this.run();
   }
 

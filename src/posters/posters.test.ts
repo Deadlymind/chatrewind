@@ -4,7 +4,8 @@ import { assemble, openFiles, readText } from "@/engine/open";
 import type { Chat } from "@/engine/types";
 import { sampleFile } from "@/sample-file";
 import { longWords, swollen } from "../../e2e/extremes";
-import { widthOf } from "./measure";
+import { shorten, widthOf } from "./measure";
+import * as say from "./say";
 import { draw, drawDay, type Figures, formats, type Look, readable, trackIds } from "./scenes";
 import type { Scene } from "./sheet";
 import { stopsOf, tracks } from "./tracks";
@@ -18,6 +19,11 @@ if (!("chat" in opened)) throw new Error("the sample is one chat");
 const club = measure(opened.chat);
 const look: Look = { format: "portrait", names: false, words: false, dates: true, nicknames: {}, signed: true, rtl: false };
 const open: Look = { ...look, names: true, words: true };
+const textOf = (text: string, order: "dmy" | "auto" = "dmy"): Figures => {
+  const found = readText("a.txt", text, { order });
+  if ("choices" in found) throw new Error("one chat");
+  return measure(assemble([found]));
+};
 const textsOf = (scene: Scene) => scene.shapes.flatMap((shape) => (shape.s === "text" ? [shape] : []));
 
 describe("the club's year", () => {
@@ -62,11 +68,83 @@ describe("what can be read", () => {
     expect(texts).toContain("Captain");
     expect(texts.some((text) => text.includes(first.name))).toBe(false);
   });
+  const long = textOf(["Maximiliane von Hohenzollern-Sigmaringen", "Bartholomew Featherstonehaugh-Cholmondeley", "Ng"].flatMap((name, index) => [1, 2, 3].map((day) => `0${day}/03/2025, 0${7 + index}:00 - ${name}: hello`)).sort().join("\n"));
+  const scenes = (figures: Figures, view: Look) => (["share", "starter"] as const).map((id) => draw(id, figures, view, "white"));
+  test("a nickname that gives somebody away counts as a name", () => {
+    const called = (nickname: string) => readable(scenes(long, { ...look, nicknames: { [long.people[0].id]: nickname } }), scenes(long, look), long).names;
+    const [first] = long.people[0].name.split(" ");
+    expect([called(`Captain ${first}`), called(`${first}s`), called("The baker")]).toEqual([1, 1, 0]);
+  });
+  test("a name that is cut to fit counts as well", () => {
+    const drawn = scenes(long, { ...open, format: "story" });
+    expect(drawn.flatMap(textsOf).some(({ text }) => text.endsWith("…"))).toBe(true);
+    expect(readable(drawn, scenes(long, { ...look, format: "story" }), long).names).toBe(3);
+  });
   test("dates can be left out", () => {
     for (const id of trackIds) {
       const texts = textsOf(draw(id, club, { ...look, dates: false }, tracks[id].colour)).map(({ text }) => text);
       expect(texts.filter((text) => /\b20\d\d\b/.test(text))).toEqual([]);
     }
+  });
+});
+
+describe("the sentences are true", () => {
+  test("who answers first has a share of all conversations, answered or not", () => {
+    // Eleven conversations. Ben is the first other one in four of them, nobody else in any.
+    const lines = Array.from({ length: 10 }, (_, index) => `${String(index + 1).padStart(2, "0")}/03/2025, 10:00 - Ada: morning`);
+    const answers = [1, 2, 3, 4].map((day) => `0${day}/03/2025, 10:05 - Ben: hi`);
+    const figures = textOf([...lines, ...answers, "11/03/2025, 23:00 - Cleo: late"].sort().join("\n"));
+    expect([figures.conversations, tracks.first.brief(figures, open), tracks.first.says(figures, open)]).toEqual([11, "36%", "Ben answers first in 36% of all conversations"]);
+  });
+  test("an answer in the same minute did not come after 0 seconds", () => {
+    const figures = textOf([1, 2, 3, 4].flatMap((minute) => [`01/03/2025, 10:0${minute} - Ada: a`, `01/03/2025, 10:0${minute} - Ben: b`]).join("\n"));
+    expect([tracks.first.brief(figures, open), tracks.first.says(figures, open)]).toEqual(["< 1 min", "Ben usually answers within a minute"]);
+    expect([say.length(0), say.length(1), say.length(60)]).toEqual(["under a minute", "1 second", "1 minute"]);
+  });
+  test("all is said only of all, and nothing only of nothing", () => {
+    expect([[996, 1000], [4, 10_000], [1, 1], [1, 3], [0, 5], [1, 200]].map(([part, whole]) => say.percent(part, whole))).toEqual(["99.6%", "<0.1%", "100%", "33%", "0%", "0.5%"]);
+  });
+  test("one message is one message", () => {
+    const texts = textsOf(draw("day", textOf("12/03/2025, 10:00 - Ada: hello"), look, "navy")).map(({ text }) => text);
+    expect(texts).toContain("message on 12 March 2025");
+  });
+  test("with more people than colours the last colour is for all the others, and the poster says so", () => {
+    const crowd = textOf(Array.from({ length: 60 }, (_, index) => `12/03/2025, 10:${String(index).padStart(2, "0")} - Person ${index % 20 < 8 ? index % 4 : index}: hello`).join("\n"));
+    const pair = textOf("12/03/2025, 10:00 - Ada: hello\n12/03/2025, 10:01 - Ben: hello");
+    const told = (figures: Figures) => textsOf(draw("day", figures, look, "navy")).map(({ text }) => text).join(" ");
+    expect(told(crowd)).toMatch(/The [2-9] people who wrote most have a colour of their own/);
+    expect(told(pair)).toContain("One dot for each message, one colour for each person");
+  });
+  // Between two busy weeks a silence of two days is a narrow gap, and a figure inside it could not be read.
+  test.each([
+    [29, "29"],
+    [50, "2"],
+    [75, "3"],
+    [100, "4"],
+  ])("a silence of %s hours is told in a large figure on every paper", (hours, figure) => {
+    let at = Date.UTC(2025, 2, 1, 9);
+    const lines = Array.from({ length: 40 }, (_, index) => {
+      const line = `[${new Date(at).toISOString().slice(0, 19).replace("T", " ")}] ${index % 2 ? "Ada" : "Ben"}: hello`;
+      at += (index === 20 ? hours : 6) * 3_600_000;
+      return line;
+    });
+    const figures = textOf(lines.join("\n"), "auto");
+    for (const format of Object.keys(formats) as Look["format"][]) {
+      const texts = textsOf(draw("silence", figures, { ...look, format }, "navy"));
+      expect(texts.filter(({ face, size }) => face === "figure" && size >= 240).map(({ text }) => text)).toEqual([figure]);
+      expect(texts.filter(({ size }) => size < 28)).toEqual([]);
+    }
+  });
+});
+
+describe("long names", () => {
+  test("are cut and not made too small to read, and telephone numbers keep their end", () => {
+    const cut = (text: string, letters: number) => shorten(text, letters * widthOf("n", "text"), 1, "text");
+    expect(cut("Ada", 20)).toBe("Ada");
+    expect(cut("Bartholomew Featherstonehaugh", 12)).toMatch(/^Barthol\p{L}*…$/u);
+    expect(cut("+49 170 5550142", 8)).toMatch(/^…\d*0142$/);
+    // A family is one sign and is not cut into its members.
+    expect(["…", "👨‍👩‍👧…", "👨‍👩‍👧👨‍👩‍👧…"]).toContain(cut("👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧", 4));
   });
 });
 
@@ -139,6 +217,12 @@ describe("nothing leaves the paper", () => {
       // Whatever happened, happened between the first and the last message.
       if (size < 1) expect(stops[stops.length - 1].place).toBe((counts.findLastIndex(Boolean) + 0.5) * size);
     }
+  });
+  test("no name on any poster is too small to be read on a phone", () => {
+    for (const [, figures] of cases.slice(0, 4))
+      for (const view of [open, look])
+        for (const format of Object.keys(formats) as Look["format"][])
+          for (const id of trackIds.filter((id) => !tracks[id].missing?.(figures, view))) expect(textsOf(draw(id, figures, { ...view, format }, tracks[id].colour)).filter(({ size, face }) => face !== "emoji" && size < 23).map(({ text, size }) => `${id}: ${text} ${size}`)).toEqual([]);
   });
   for (const [name, figures] of cases)
     test.each(Object.keys(formats) as Look["format"][])(`${name}, %s`, (format) => {

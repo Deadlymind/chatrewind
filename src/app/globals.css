@@ -52,7 +52,7 @@
   --window: #0b0e24;
   --focus: #ffdf85;
 }
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   :root {
     --top: 60px;
   }

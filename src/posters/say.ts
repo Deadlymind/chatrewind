@@ -23,10 +23,13 @@ const partsOf = (day: number) => {
 
 // 0 to 9 in every language: the figures are set in a typeface that draws no others.
 export const number = (value: number, digits = 0): string => value.toLocaleString(inEnglish() ? "en-GB" : locale(), { maximumFractionDigits: digits, minimumFractionDigits: 0, numberingSystem: "latn" });
+const percentOf = (share: number, digits: number): string => (inEnglish() ? `${number(share * 100, digits)}%` : share.toLocaleString(locale(), { style: "percent", maximumFractionDigits: digits, numberingSystem: "latn" }));
+/** All is said only of all, and nothing only of nothing: 499 of 500 are 99.8%, and one of 3,000 is less than 0.1%. */
 export const percent = (part: number, whole: number): string => {
   const share = whole ? part / whole : 0;
-  const digits = share > 0 && share < 0.1 ? 1 : 0;
-  return inEnglish() ? `${number(share * 100, digits)}%` : share.toLocaleString(locale(), { style: "percent", maximumFractionDigits: digits, numberingSystem: "latn" });
+  if (share > 0 && share < 0.0005) return `<${percentOf(0.001, 1)}`;
+  if (share > 0.99 && share < 1) return percentOf(Math.min(share, 0.999), 1);
+  return percentOf(share, share > 0 && share < 0.1 ? 1 : 0);
 };
 
 /** 13 September, and the year when it is asked for. */
@@ -76,8 +79,8 @@ export const clock = (at: number): string => new Date(at).toISOString().slice(11
 
 /** A change with its sign, which stays in front of the number where writing runs from the right. */
 export function change(part: number): string {
-  const size = percent(Math.abs(part), 1);
-  const none = size === percent(0, 1);
+  const none = Math.abs(part) < 0.0005;
+  const size = percent(none ? 0 : Math.abs(part), 1);
   return `${rtl() ? "\u200e" : ""}${none ? "" : part < 0 ? "−" : "+"}${size}`;
 }
 
@@ -89,14 +92,16 @@ export function readable({ names, words }: { names: number; words: number }): st
   return t("Can be read: {what}", { what: names && words ? t("{first} and {second}", { first, second }) : names ? first : second });
 }
 
-/** A length of time in its largest fitting unit. */
+/** A length of time in its largest fitting unit. Nothing at all is an answer in the same minute: most files know no seconds. */
 export function length(seconds: number): string {
+  if (seconds < 1) return t("under a minute");
   if (seconds < 60) return plural(Math.round(seconds), "{count} second", "{count} seconds");
   if (seconds < 3570) return plural(Math.round(seconds / 60), "{count} minute", "{count} minutes");
   if (seconds < 172_800) return plural(Math.round(seconds / 3600), "{count} hour", "{count} hours");
   return plural(Math.floor(seconds / 86_400), "{count} day", "{count} days");
 }
 export function shortLength(seconds: number): string {
+  if (seconds < 1) return t("< 1 min");
   if (seconds < 60) return t("{count} s", { count: Math.round(seconds) });
   if (seconds < 3570) return t("{count} min", { count: Math.round(seconds / 60) });
   return t("{count} h", { count: number(seconds / 3600, seconds < 36_000 ? 1 : 0) });

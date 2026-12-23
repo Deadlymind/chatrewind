@@ -1,6 +1,6 @@
 // Recognises attachments, calls and deleted messages, which every phone words in its own language.
 import { bare } from "./stamp";
-import type { Kind } from "./types";
+import type { Entry, Kind } from "./types";
 
 const byEnding: [RegExp, Kind][] = [
   [/\.webp$/i, "sticker"],
@@ -49,6 +49,8 @@ const fileEnding = /\.(?:jpe?g|png|heic|heif|avif|bmp|gif|webp|mp4|mov|3gp|mkv|w
 const omittedInBrackets = /^<[^<>\n]{3,60}>$/;
 const omittedInWords = /^(?:image|video|audio|sticker|gif|document|contact card) omitted$/i;
 const missed = /^missed (?:voice|video|group) call$/i;
+/** For as long as somebody shows the way there is no address yet. */
+const live = /^live location shared$/i;
 const place = /^(?:location|ubicación|standort|position|posizione|localização|konum|местоположение|位置情報|位置|위치)[^\n]{0,4}https?:\/\/(?:maps\.google|www\.google|goo\.gl|maps\.app)/i;
 const poll = /^(?:poll|encuesta|sondage|umfrage|sondaggio|enquete|anket|опрос|опитування|アンケート|投票|투표)\s?[:：]/i;
 /** "OPTION: Rome (3 votes)" */
@@ -59,8 +61,15 @@ const wordFor = (text: string): Kind | undefined => byWord.find(([pattern]) => p
  * The kind of a message and the words that are left of it, from the text with the phone's own
  * signs still in it. A notice of the app, such as "Ada changed the group icon", is undefined.
  */
-export function sort(raw: string): { kind: Kind; text: string } | undefined {
-  const plain = bare(raw.replace(editedMarked, "")).replace(edited, "").replace(editedAnywhere, "").trim();
+export function sort(raw: string): Pick<Entry, "kind" | "text" | "edited"> | undefined {
+  const sent = raw.replace(editedMarked, "").trimEnd();
+  const plain = bare(sent).replace(edited, "").replace(editedAnywhere, "").trim();
+  const found = sorted(raw, plain);
+  // Two exports of one chat are joined later on: there it counts that the words may differ.
+  return found && plain.length < bare(raw).trim().length ? { ...found, edited: true } : found;
+}
+
+function sorted(raw: string, plain: string): { kind: Kind; text: string } | undefined {
   const inWords = attachedInWords.exec(plain);
   const file = attachedInBrackets.exec(plain) ?? (inWords && (raw.startsWith(sign) || fileEnding.test(inWords[1])) ? inWords : null);
   if (file) return { kind: kindOfFile(file[1].trim()), text: plain.replace(file[0], "").trim() };
@@ -69,7 +78,7 @@ export function sort(raw: string): { kind: Kind; text: string } | undefined {
   if (omittedInBrackets.test(plain) || plain === "null") return { kind: wordFor(plain) ?? "media", text: "" };
   if (omittedInWords.test(plain)) return { kind: wordFor(plain) ?? "media", text: "" };
   if (deleted.test(plain)) return { kind: "deleted", text: "" };
-  if (place.test(plain)) return { kind: "place", text: "" };
+  if (place.test(plain) || live.test(plain)) return { kind: "place", text: "" };
   if (poll.test(plain)) return { kind: "poll", text: plain.replace(/^[^:：]*[:：]/, "").replace(pollAnswer, "$1").trim() };
   if (missed.test(plain)) return { kind: "call", text: "" };
   const last = raw.lastIndexOf(sign);

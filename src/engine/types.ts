@@ -6,7 +6,8 @@ export const mediaKinds = ["photo", "video", "voice", "sticker", "gif", "file", 
 export type MediaKind = (typeof mediaKinds)[number];
 
 export type Source = "whatsapp" | "telegram" | "meta" | "line" | "kakao" | "signal" | "text" | "table";
-export type DayOrder = "dmy" | "mdy";
+/** Day, month, year; or the month first, as in the United States; or a year of two digits first, as in Korea. */
+export type DayOrder = "dmy" | "mdy" | "ymd";
 export type Order = "auto" | DayOrder;
 
 /** One message as a reader found it. */
@@ -16,6 +17,8 @@ export type Entry = {
   name: string;
   text: string;
   kind: Kind;
+  /** Written once more after it had been sent. */
+  edited?: boolean;
 };
 
 /** What a reader made of one file. */

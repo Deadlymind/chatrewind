@@ -1,4 +1,4 @@
-import { full, radiusOf } from "./reel";
+import { full, radiusOf } from "./winding";
 
 /** A wound reel: the pack, a ring in the colour of every poster that is wound into it, and the hub. */
 export function Reel({ side, part, rings }: { side: "left" | "right"; part: number; rings: readonly { at: number; colour: string }[] }) {

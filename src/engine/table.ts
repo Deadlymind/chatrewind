@@ -116,9 +116,15 @@ export function readTable(rows: string[][], order: Order, chosen?: ColumnRole[])
   const entries: Entry[] = [];
   let skipped = 0;
   let notices = 0;
+  let dated = 0;
   body.forEach((row, index) => {
     const moment = moments[index];
-    const at = moment && ("at" in moment ? moment.at : momentOf(moment, used));
+    let at: number | undefined;
+    if (moment && "at" in moment) at = moment.at;
+    else if (moment) {
+      at = momentOf(moment, order === "auto" ? (guessed.each?.[dated] ?? used) : used);
+      dated += 1;
+    }
     const said = sort(text < 0 ? "" : (row[text] ?? ""));
     if (at === undefined) skipped += 1;
     else if (!said) notices += 1;

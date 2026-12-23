@@ -75,7 +75,8 @@ describe("the tape", () => {
   test("tells where it is going while it runs, and what it passed while it is held", () => {
     const winder = tape();
     winder.wind(300.5);
-    expect(winder.focus).toBe(0.5);
+    // At once: other figures may come in before the first step, and the page asks what is on show then.
+    expect([winder.focus, winder.position]).toEqual([300.5, 0.5]);
     winder.step(0.01);
     winder.drag(150);
     expect(winder.focus).toBe(300.5);

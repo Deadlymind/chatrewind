@@ -44,6 +44,7 @@
 .strip-month {
   fill: #cdd5f7;
   font: 650 14px/1 var(--body);
+  transition: opacity 0.14s;
 }
 .strip-ticks {
   stroke: #cdd5f7;

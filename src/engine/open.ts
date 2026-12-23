@@ -1,10 +1,11 @@
 // From files to a chat: finds out what kind of export it is and calls the right reader.
-import { readMeta } from "./meta";
+import { join } from "./join";
 import { readBlocks, readDailyLines, readDatedLines, readHeadedLines, titleIn } from "./lines";
+import { readMeta } from "./meta";
 import { bare } from "./stamp";
 import { columnsOf, readTable, rowsOf, rowsOfRecords, separatorOf } from "./table";
 import { type Choice, readTelegram, telegramChoices } from "./telegram";
-import { type Chat, type ColumnRole, type Entry, label, type Order, ReadError, type Reading } from "./types";
+import { type Chat, type ColumnRole, label, type Order, ReadError, type Reading } from "./types";
 import { listZip, openPart } from "./zip";
 
 export const accepted = ".txt,.zip,.json,.jsonl,.csv,.tsv";
@@ -119,36 +120,22 @@ export function readText(name: string, given: string, { order, columns, pick }: 
 /** Joins what was read, sorts it by time and numbers the people. */
 export function assemble(readings: readonly Reading[]): Chat {
   const [first] = readings;
-  // Two exports of one chat overlap: the same words from the same person at the same time count once.
-  // What stands twice in a single export was sent twice.
-  const taken = new Map<string, number>();
-  const newIn = ({ entries }: Reading): Entry[] => {
-    const here = new Map<string, number>();
-    return entries.filter(({ at, name, text, kind }) => {
-      const key = `${at}\n${name}\n${kind}\n${text}`;
-      const count = (here.get(key) ?? 0) + 1;
-      here.set(key, count);
-      if (count <= (taken.get(key) ?? 0)) return false;
-      taken.set(key, count);
-      return true;
-    });
-  };
-  const entries = readings.length > 1 ? readings.flatMap(newIn) : [...first.entries];
-  // Sorting keeps the order within one minute as the phone wrote it.
-  entries.sort((a, b) => a.at - b.at);
+  const { entries, notices } = join(readings);
+  // Counted before anything is sorted: who comes first of two that wrote equally much must not depend on how the dates are read.
   const counts = new Map<string, number>();
   for (const { name } of entries) counts.set(name, (counts.get(name) ?? 0) + 1);
   const people = [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name);
   const numbers = new Map(people.map((name, index) => [name, index]));
-  const sum = (key: "notices" | "skipped") => readings.reduce((total, reading) => total + reading[key], 0);
+  // Sorting keeps the order within one minute as the phone wrote it.
+  entries.sort((a, b) => a.at - b.at);
   return {
     title: first.title,
     source: first.source,
     order: first.order,
     columns: first.columns,
     sure: readings.every((reading) => reading.sure),
-    notices: sum("notices"),
-    skipped: sum("skipped"),
+    notices,
+    skipped: readings.reduce((sum, reading) => sum + reading.skipped, 0),
     people,
     messages: entries.map(({ at, name, text, kind }) => ({ at, who: numbers.get(name) ?? 0, text, kind })),
   };

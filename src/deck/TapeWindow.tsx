@@ -6,7 +6,7 @@ import { inkOn } from "@/posters/palette";
 import * as say from "@/posters/say";
 import { sideways, useFinger } from "./finger";
 import { Reel } from "./Reel";
-import { radiusOf, turnOf } from "./reel";
+import { full, radiusOf, turnOf } from "./winding";
 import type { Winder } from "./winder";
 
 /** A coloured piece that is let into the tape. The last one can go on for ever: with it the tape ends. */
@@ -16,6 +16,8 @@ const leader = 2600;
 const height = 112;
 const middle = 66;
 const tall = 78;
+/** The lower edge of the names of the months, measured from the upper edge of the window. */
+const line = 28;
 
 /** How wide a day is, and how many of the given bars are drawn as one, so that a tape is long but never endless. */
 export function scaleOf(days: number, size = 1): { day: number; bar: number } {
@@ -113,6 +115,18 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
       rings: [...reel.querySelectorAll("[data-ring]")].map((ring) => ({ ring, at: Number(ring.getAttribute("data-ring")) })),
     }));
     const sign = element.querySelector(".playhead b");
+    const months = [...element.querySelectorAll<SVGTextElement>(".strip-month")].map((name) => ({ name, from: Number(name.getAttribute("x")), long: 0, seen: name.style.opacity !== "0" }));
+    // Half of the window, and where the reels stand in it. A small window has small ones.
+    let [half, hubX, hubY, zoom] = [0, 0, 0, 0];
+    const measure = () => {
+      const [whole, reel] = [element.getBoundingClientRect(), element.querySelector(".reel.left")?.getBoundingClientRect()];
+      if (!reel) return;
+      half = whole.width / 2;
+      [hubX, hubY, zoom] = [(reel.left + reel.right) / 2 - whole.left, (reel.top + reel.bottom) / 2 - whole.top, reel.width / (2 * full)];
+      for (const month of months) month.long = month.name.getComputedTextLength();
+    };
+    /** The width that a reel takes away at the height of the names. Its edge is five wide. */
+    const taken = (part: number) => hubX + Math.sqrt(Math.max(0, ((radiusOf(part) + 2.5) * zoom) ** 2 - (hubY - line) ** 2)) + 3;
     let dated = -1;
     let spoken = -1;
     const place = (position: number) => {
@@ -123,6 +137,15 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         pack?.setAttribute("r", radiusOf(part).toFixed(2));
         hub?.setAttribute("transform", `rotate(${((left ? -1 : 1) * turnOf(part, days * 40)).toFixed(1)})`);
         for (const { ring, at } of rings) ring.setAttribute("opacity", at <= part ? "1" : "0");
+      }
+      // A name that runs under a reel goes as a whole: half a month cannot be read.
+      const [before, after] = [taken(done), 2 * half - taken(1 - done)];
+      for (const month of months) {
+        const left = half + month.from - position * scale;
+        const seen = left >= before && left + month.long <= after;
+        if (seen === month.seen) continue;
+        month.seen = seen;
+        month.name.style.opacity = seen ? "" : "0";
       }
       const today = Math.floor(position);
       if (today !== dated) {
@@ -136,9 +159,19 @@ export function TapeWindow({ winder, first, days, bars, splices, hits, describe,
         element.setAttribute("aria-valuetext", speech.current(position));
       }
     };
-    place(winder.position);
-    return winder.watch(place);
-  }, [winder, first, days, scale, splices]);
+    const again = () => {
+      measure();
+      place(winder.position);
+    };
+    again();
+    const room = new ResizeObserver(again);
+    room.observe(element);
+    const leave = winder.watch(place);
+    return () => {
+      room.disconnect();
+      leave();
+    };
+  }, [winder, first, days, scale, splices, marks]);
 
   // Sideways on a touchpad moves the tape and not the page.
   useEffect(() => {
