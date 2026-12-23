@@ -187,33 +187,48 @@ export function Studio({ english }: { english: Sample }) {
     const opened = await tape.open(loaded, before);
     if (!opened) return false;
     setHits(undefined);
-    if (same) return true;
-    restart({ nicknames: renumber(before.nicknames ?? {}, before.people ?? [], opened.people) });
+    const given = same ? latest.current.nicknames : (before.nicknames ?? {});
+    const nicknames = renumber(given, (same ? contents.people : before.people) ?? opened.people, opened.people);
+    if (same) {
+      if (nicknames !== given) restart({ nicknames });
+      return true;
+    }
+    restart({ nicknames });
     see((now) => ({ ...covered, dates: now.dates }));
     setTab("order");
     return true;
   };
-  /** Another chat has to be kept by another decision. A file that cannot be read changes nothing. */
+  /** Another chat has to be kept by another decision. The one that was kept stays on the device until then: somebody asked for that. */
   const take = async (loaded: Loaded) => {
-    if (!(await bring(loaded))) return;
-    setKeep(false);
-    void drafts.forget();
+    if (await bring(loaded)) setKeep(false);
   };
   const takeFrom = (files: File[]) => void take({ files, way: { order: "auto" } });
   const intake = useIntake({ accept: accepted, multiple: true, dropText: t("Drop the chat to rewind it"), onFiles: takeFrom });
   const again = (way: Partial<Loaded["way"]>) => chat && void bring({ files: chat.files, way: { ...chat.way, ...way } }, { period, compare }, true);
   const eject = () => {
-    setKeep(false);
-    void drafts.forget();
     tape.eject();
     see(covered);
     restart({ nicknames: {} });
+    if (!keep) return;
+    // Nothing of a chat that was kept is left on the device. For as long as the message stands, it can be had back.
+    setKeep(false);
+    void drafts.forget();
+    const kept = now;
+    const back = () => kept && void bring(kept, kept).then((opened) => opened && setKeep(true));
+    toast(t("The chat that was kept on this device has been deleted."), { action: kept ? { label: t("Undo"), onClick: back } : undefined });
   };
   useEffect(() => {
     if (!keep || !drafts.refused) return;
     setKeep(false);
     toast.error(t("This browser does not let the page keep the chat."), { description: t("The storage may be full, or this is a private window.") });
   }, [keep, drafts.refused]);
+  // A chat that nobody asked to keep is only in this tab: the button in the header opens the other design beside it.
+  useEffect(() => {
+    window.loadoutOpenWork = chat !== undefined && !keep;
+    return () => {
+      window.loadoutOpenWork = false;
+    };
+  }, [chat, keep]);
 
   // What the front page or a link asks for: some files, a poster, a day or a cut.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once, on arrival

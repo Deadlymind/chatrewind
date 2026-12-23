@@ -24,7 +24,8 @@
 
   --display: var(--font-dela), "Arial Black", sans-serif;
   --display-weight: 400;
-  --body: var(--font-suse), system-ui, sans-serif;
+  /* SUSE has no Cyrillic. The typeface of a Linux system is often so wide that the header would need a second row. */
+  --body: var(--font-suse), "Liberation Sans", system-ui, sans-serif;
   --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --side: clamp(20px, 3.4vw, 56px);
   --top: 72px;

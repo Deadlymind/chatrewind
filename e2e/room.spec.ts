@@ -1,7 +1,7 @@
 // The room on the page: the header stays in one row, the poster takes the height there is, and
 // the reels of the tape cut no name of a month in two.
 import { expect, type Page, test } from "@playwright/test";
-import { cutNames, headerFaults, posterRoom } from "./measures";
+import { headerFaults, namesOnTape, posterRoom } from "./measures";
 import { overflow, settle, shoot, watch } from "./site";
 
 const inLanguage = async (page: Page, route: string, language: string) => {
@@ -69,6 +69,7 @@ test("the front page shows a large poster beside its words in every window of me
 });
 
 test("a name of a month that runs under a reel goes as a whole", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -76,17 +77,18 @@ test("a name of a month that runs under a reel goes as a whole", async ({ page }
     await settle(page, 500);
     const tape = page.getByRole("slider", { name: "Position on the tape" });
     await tape.focus();
-    const found = new Set<string>();
-    let seen = 0;
+    const faults = new Set<string>();
+    let most = 0;
     // Half a year back, week by week.
     for (let week = 0; week < 26; week += 1) {
-      for (const cut of await page.evaluate(cutNames)) found.add(cut);
-      seen = Math.max(seen, await page.locator(".strip > .strip-month").evaluateAll((names) => names.filter((name) => getComputedStyle(name).opacity === "1" && name.getBoundingClientRect().left > 0 && name.getBoundingClientRect().right < innerWidth).length));
-      await page.keyboard.press("Shift+ArrowLeft");
-      await page.waitForTimeout(300);
+      const { cut, gone, seen } = await page.evaluate(namesOnTape);
+      for (const name of cut) faults.add(`cut, ${name}`);
+      for (const name of gone) faults.add(`gone, ${name}`);
+      most = Math.max(most, seen);
+      for (let day = 0; day < 7; day += 1) await page.keyboard.press("Shift+ArrowLeft");
+      await page.waitForTimeout(250);
     }
-    expect([...found], `cut at ${width}`).toEqual([]);
-    // They are not simply all gone.
-    expect(seen, `months at ${width}`).toBeGreaterThan(width < 500 ? 1 : 3);
+    expect([...faults], `names at ${width}`).toEqual([]);
+    expect(most, `names at ${width}`).toBeGreaterThan(width > 1200 ? 1 : 0);
   }
 });

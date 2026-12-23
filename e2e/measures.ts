@@ -22,22 +22,28 @@ export function headerFaults(): string[] {
   });
 }
 
-/** Names of months, or of days, that a reel of the tape window hides in part. */
-export function cutNames(): string[] {
+/** Names of months, or of days, on the tape: those that a reel hides in part, those that are gone although no reel is near, and how many can be read. */
+export function namesOnTape(): { cut: string[]; gone: string[]; seen: number } {
   const reels = [...document.querySelectorAll<SVGElement>(".window .reel [data-pack]")].map((reel) => reel.getBoundingClientRect()).map((box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, reach: box.width / 2 }));
-  return [...document.querySelectorAll<SVGTextElement>(".strip > .strip-month")].flatMap((name) => {
-    if (Number(getComputedStyle(name).opacity) < 0.05) return [];
+  const [cut, gone]: string[][] = [[], []];
+  let seen = 0;
+  for (const name of document.querySelectorAll<SVGTextElement>(".strip > .strip-month")) {
     const box = name.getBoundingClientRect();
+    if (box.right < 0 || box.left > innerWidth) continue;
     // The letters themselves, without the room above and below them.
     const [upper, lower] = [box.top + box.height * 0.25, box.bottom - box.height * 0.25];
-    return reels.flatMap(({ x, y, reach }) => {
-      const down = Math.max(0, upper - y, y - lower);
-      if (down >= reach) return [];
-      const half = Math.sqrt(reach ** 2 - down ** 2);
-      const hidden = Math.min(box.right, x + half) - Math.max(box.left, x - half);
-      return hidden > 1 && hidden < box.width - 1 ? [`${name.textContent}: ${Math.round(hidden)} of ${Math.round(box.width)}`] : [];
+    const hidden = reels.map(({ x, y, reach }) => {
+      const half = Math.sqrt(Math.max(0, reach ** 2 - Math.max(0, upper - y, y - lower) ** 2));
+      return half && Math.min(box.right, x + half) - Math.max(box.left, x - half);
     });
-  });
+    const shown = Number(getComputedStyle(name).opacity) > 0.05;
+    const said = `${name.textContent}: ${hidden.map(Math.round).join(" and ")} of ${Math.round(box.width)}`;
+    if (shown && hidden.some((part) => part > 1 && part < box.width - 1)) cut.push(said);
+    // The width of a letter beside a reel is its due.
+    if (!shown && hidden.every((part) => part < -16) && box.left > 0 && box.right < innerWidth) gone.push(said);
+    if (shown && hidden.every((part) => part < 1)) seen += 1;
+  }
+  return { cut, gone, seen };
 }
 
 /** The height of the poster on show and the room above it that nothing uses, as parts of the window. */

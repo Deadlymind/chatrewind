@@ -24,7 +24,7 @@ function written({ text, marks, names }: Hit, cover?: (id: number) => string): R
   return edges.slice(1).map((to, index) => {
     const from = edges[index];
     const name = covered.find(([start]) => start === from);
-    const piece = name && cover ? <span className="message-name">{cover(name[2])}</span> : text.slice(from, to);
+    const piece = name && cover ? <span key="name" className="message-name">{cover(name[2])}</span> : text.slice(from, to);
     return marks.some(([start, end]) => start < to && end > from) ? <mark key={from}>{piece}</mark> : <Fragment key={from}>{piece}</Fragment>;
   });
 }

@@ -2,6 +2,7 @@
 // every ray is a day, every dot a message, every ring one more day without a break.
 import { dayOf, weekdayOf } from "@/engine/clock";
 import type { Days, Findings, Part } from "@/engine/findings";
+import { namedIn } from "@/engine/names";
 import { type MediaKind, mediaKinds } from "@/engine/types";
 import { plural, t } from "@/i18n";
 import { fit, shorten, widthOf } from "./measure";
@@ -694,6 +695,7 @@ const textsOf = (scenes: readonly Scene[]): string[] => scenes.flatMap((scene) =
  */
 export function readable(scenes: readonly Scene[], covered: readonly Scene[], figures: Figures): { names: number; words: number } {
   const [all, plain] = [textsOf(scenes), textsOf(covered)];
+  const known = new Set(plain);
   const count = (texts: readonly string[], pattern: RegExp) => texts.reduce((sum, text) => sum + (text.match(pattern)?.length ?? 0), 0);
   const stands = (word: string) => {
     if (!all.some((text) => text.includes(word))) return false;
@@ -701,5 +703,6 @@ export function readable(scenes: readonly Scene[], covered: readonly Scene[], fi
     return count(all, pattern) > count(plain, pattern);
   };
   const words = new Set([...figures.words.spans.map((span) => span.word), ...figures.words.top.map(([word]) => word), ...(figures.parts ?? []).flatMap((part) => part.word ?? [])]);
-  return { names: figures.people.filter(({ name }) => stands(name)).length, words: [...words].filter(stands).length };
+  // A nickname can give somebody away as well, and a long name is cut.
+  return { names: namedIn(all.filter((text) => !known.has(text)), figures.people).size, words: [...words].filter(stands).length };
 }
