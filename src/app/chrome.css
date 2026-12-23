@@ -217,3 +217,9 @@
     height: 26px;
   }
 }
+
+@media (max-width: 345px) {
+  html:is([lang="ru"], [lang="uk"]) .top-menu a {
+    font-size: 19px;
+  }
+}

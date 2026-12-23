@@ -1528,3 +1528,11 @@ html:not([lang="en"]) .formats button {
     font-size: 14px;
   }
 }
+
+/* The names of the three formats stay beside the poster, not on it. */
+html:not([lang="en"]) .formats button {
+  gap: 6px;
+  padding-inline: 6px;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+}
