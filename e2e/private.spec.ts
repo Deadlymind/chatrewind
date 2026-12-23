@@ -201,6 +201,8 @@ test("a nickname stays with its person when the dates are read in another way", 
   await page.getByRole("radio", { name: "Month first", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".label-facts")).toContainText("15 messages");
+  // The tape has gone back to its end.
+  await row(page, "share").getByRole("button", { name: /Who wrote how much/ }).first().click();
   await expect(share("The captain")).toContainText(/^3(?!\d)/);
   await expect(share("Member 1")).toContainText(/^12(?!\d)/);
 });
