@@ -41,6 +41,8 @@ type Kept = Loaded & { period: Period; compare: Compare; nicknames: Record<numbe
 const isSame = (a: Kept, b: Kept): boolean => a.files === b.files && a.way === b.way && a.period === b.period && a.compare === b.compare && a.nicknames === b.nicknames;
 type Tab = "order" | "figures" | "messages";
 const covered: Seen = { names: false, words: false, dates: true };
+/** A chat that nobody asked to keep. It is only in this tab, and waits here while the command palette shows another page. */
+let onlyHere: Kept | undefined;
 
 /** Something that has to be said about a file, with what can be done about it. */
 function Note({ text, bad = false, close, children }: { text: string; bad?: boolean; close: () => void; children: ReactNode }) {
@@ -162,7 +164,8 @@ export function Studio({ english }: { english: Sample }) {
     latest.current = { ...latest.current, ...change };
     work.reset(latest.current);
   };
-  const now = useMemo<Kept | null>(() => (keep && chat ? { files: chat.files, way: chat.way, period, compare, nicknames, people: chat.contents.people } : null), [keep, chat, period, compare, nicknames]);
+  const open = useMemo<Kept | null>(() => (chat ? { files: chat.files, way: chat.way, period, compare, nicknames, people: chat.contents.people } : null), [chat, period, compare, nicknames]);
+  const now = keep ? open : null;
   /** What came back from an earlier visit. As long as nothing in it changes, it is not written again. */
   const [restored, setRestored] = useState<Kept>();
   if (restored && (!keep || (now && !isSame(now, restored)))) setRestored(undefined);
@@ -222,19 +225,19 @@ export function Studio({ english }: { english: Sample }) {
     setKeep(false);
     toast.error(t("This browser does not let the page keep the chat."), { description: t("The storage may be full, or this is a private window.") });
   }, [keep, drafts.refused]);
-  // A chat that nobody asked to keep is only in this tab: the button in the header opens the other design beside it.
+  const [waiting] = useState(() => onlyHere);
+  // As long as a chat is only here, the other design and every link open beside it.
   useEffect(() => {
-    window.loadoutOpenWork = chat !== undefined && !keep;
-    return () => {
-      window.loadoutOpenWork = false;
-    };
-  }, [chat, keep]);
+    onlyHere = (!keep && open) || undefined;
+    window.loadoutOpenWork = onlyHere !== undefined;
+  }, [open, keep]);
 
-  // What the front page or a link asks for: some files, a poster, a day or a cut.
+  // What the front page or a link asks for: some files, a poster, a day or a cut. Without files the chat goes on that was here before.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once, on arrival
   useEffect(() => {
     const files = takeFiles();
     if (files) takeFrom(files);
+    else if (waiting) void bring(waiting, waiting);
     const address = new URL(location.href);
     const [poster, at, cut] = ["poster", "day", "cut"].map((name) => address.searchParams.get(name));
     if (!poster && !at) return;

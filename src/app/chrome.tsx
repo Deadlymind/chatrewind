@@ -5,6 +5,7 @@ import { ThemeProvider, useTheme } from "next-themes";
 import type { ReactNode } from "react";
 import { DesignSwitch } from "@/design/DesignSwitch";
 import { Kit, LoadoutButton } from "@/kit";
+import { useBeside } from "./beside";
 import { LanguageMenu } from "./language";
 import { pages, site } from "./site";
 
@@ -64,6 +65,7 @@ function Footer() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+  useBeside();
   const route = usePathname().replace(/\/?$/, "/");
   return (
     <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>
