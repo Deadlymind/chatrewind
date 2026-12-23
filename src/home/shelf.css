@@ -50,7 +50,10 @@
   outline-color: currentColor;
 }
 .spine-name {
+  min-width: min-content;
   font: var(--display-weight) 23px/1.15 var(--display);
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .spine-files {
   font-weight: 650;

@@ -3,7 +3,7 @@ import { DAY, HOUR, MINUTE, dayOf, monthsBetween, weekdayOf } from "./clock";
 import { namesOf } from "./names";
 import { stopWords } from "./stopwords";
 import { type Chat, type MediaKind, type Message, mediaKinds } from "./types";
-import { emojiOf, sitesOf, telling, withoutLinks, wordsOf } from "./words";
+import { emojiOf, sitesOf, telling, withoutArticle, withoutLinks, wordsOf } from "./words";
 
 /** After this much silence the next message starts a new conversation. */
 const PAUSE = 8 * HOUR;
@@ -142,9 +142,10 @@ class WordCounter {
     if (!tally) return;
     tally.texts += 1;
     const seen = new Set<string>();
-    for (const word of words) {
+    for (const written of words) {
+      const word = withoutArticle(written);
       const small = word.toLowerCase();
-      if (seen.has(small) || stopWords.has(small) || !telling(small)) continue;
+      if (seen.has(small) || stopWords.has(small) || (word !== written && stopWords.has(written.toLowerCase())) || !telling(small)) continue;
       seen.add(small);
       tally.words.set(small, (tally.words.get(small) ?? 0) + 1);
       this.all.set(small, (this.all.get(small) ?? 0) + 1);

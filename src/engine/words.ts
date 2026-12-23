@@ -46,10 +46,14 @@ export function sitesOf(text: string): string[] {
   });
 }
 
+/** "l'arbre" and "arbre" are one word: in French and Italian an article that has lost its vowel grows together with the next word. */
+export const withoutArticle = (word: string): string => word.replace(/^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|un|dell|all|nell|sull|dall|quell|quest|bell)'(?=\p{L}{2})/iu, "");
+
 /** Whether a word can stand for a month: long enough, no number, no laughter such as "hahaha". */
 export function telling(word: string): boolean {
   if (/\p{N}/u.test(word) || word.length > 31) return false;
-  if (unspaced.test(word)) return word.length > 1;
+  // Two signs are a whole word in Chinese, Japanese and Korean, and in Vietnamese as well: 나무 is a tree, hồ a lake.
+  if (unspaced.test(word) || /[\uac00-\ud7af]/.test(word) || (/^\p{L}{2}$/u.test(word) && /[\u1ea0-\u1ef9]/.test(word))) return word.length > 1;
   return word.length > 2 && !/^(?:a*(?:ha)+h?|(?:he)+h?|(?:hi)+h?|(?:ja)+j?|(?:je)+|(?:ha)+|lo+l|lmao|rofl|mdr|k{3,}|w{3,}|[ха]{3,}|[хе]{3,}|(.)\1+)$/.test(word);
 }
 

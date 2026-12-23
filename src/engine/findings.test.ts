@@ -5,7 +5,7 @@ import { assemble, readText } from "./open";
 import { marksOf, placeAt, read, search } from "./search";
 import { cell, daysTable, peopleTable } from "./tables";
 import type { Chat } from "./types";
-import { fold, telling, wordsOf } from "./words";
+import { fold, telling, withoutArticle, wordsOf } from "./words";
 
 function open(text: string): Chat {
   const found = readText("chat.txt", text, { order: "auto" });
@@ -191,6 +191,9 @@ describe("searching", () => {
 describe("words and tables", () => {
   test("laughter and numbers stand for no month", () => {
     expect(["hahaha", "jajaja", "lol", "hmmmm", "2025", "ok"].filter(telling)).toEqual(["hmmmm"]);
+    expect(["l'arbre", "L'Albero", "dell'acqua", "aujourd'hui", "don't", "it's", "d'a"].map(withoutArticle)).toEqual(["arbre", "Albero", "acqua", "aujourd'hui", "don't", "it's", "d'a"]);
+    // Short words of languages whose words are short.
+    expect(["나무", "비", "ㅋㅋ", "hồ", "mở", "xe", "地図", "雨"].filter(telling)).toEqual(["나무", "hồ", "mở", "地図"]);
     expect(wordsOf("Don’t panic, it's 3rd")).toEqual(["Don't", "panic", "it's", "3rd"]);
   });
   test("no cell is calculated by a spreadsheet", () => {

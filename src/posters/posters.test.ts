@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { find, halvesOf, compare, daysOf } from "@/engine/findings";
 import { assemble, openFiles, readText } from "@/engine/open";
 import type { Chat } from "@/engine/types";
+import { setDictionary } from "@/i18n";
+import { sampleText } from "@/sample";
 import { sampleFile } from "@/sample-file";
 import { longWords, swollen } from "../../e2e/extremes";
 import { shorten, widthOf } from "./measure";
@@ -32,6 +35,20 @@ describe("the club's year", () => {
     expect([new Date(club.hour.at).toISOString().slice(0, 13), club.hour.total]).toEqual(["2025-09-13T14", 159]);
     expect(Math.floor((club.silences[0].to - club.silences[0].from) / 86_400_000)).toBe(23);
     expect(club.streaks[0].days).toBe(95);
+  });
+  test("is about the same thing each month in every language", () => {
+    // The tree of September has to be one and the same word in all its messages, or another word wins.
+    const counts = (figures: Figures) => figures.words.spans.map(({ messages }) => messages).join(" ");
+    const files = readdirSync("public/locales").filter((name) => name.endsWith(".json"));
+    expect(files.length).toBeGreaterThan(18);
+    try {
+      for (const name of files) {
+        setDictionary(name.slice(0, -5), JSON.parse(readFileSync(`public/locales/${name}`, "utf8")));
+        expect(`${name} ${counts(textOf(sampleText()))}`).toBe(`${name} ${counts(club)}`);
+      }
+    } finally {
+      setDictionary("en", {});
+    }
   });
   test("has a poster for everything", () => {
     expect(trackIds.filter((id) => tracks[id].missing?.(club, open))).toEqual([]);
