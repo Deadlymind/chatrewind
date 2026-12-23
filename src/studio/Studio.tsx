@@ -24,7 +24,7 @@ import { type Arrangement, mixColours, plain, readArrangement, runningOrder } fr
 import { renumber } from "./covering";
 import { ChatsDialog, ColumnsDialog, NamesDialog } from "./Dialogs";
 import { FiguresPanel } from "./FiguresPanel";
-import { arrangementKey, chatKey } from "./keep";
+import { arrangementKey, chatKey, tellDeleted, watchChat } from "./keep";
 import { HistoryKeys, LabelBar, type Seen } from "./LabelBar";
 import { Messages } from "./Messages";
 import type { Compare, Period } from "./period";
@@ -208,6 +208,7 @@ export function Studio({ english }: { english: Sample }) {
   const takeFrom = (files: File[]) => void take({ files, way: { order: "auto" } });
   const intake = useIntake({ accept: accepted, multiple: true, dropText: t("Drop the chat to rewind it"), onFiles: takeFrom });
   const again = (way: Partial<Loaded["way"]>) => chat && void bring({ files: chat.files, way: { ...chat.way, ...way } }, { period, compare }, true);
+  const forget = () => void drafts.forget().then(tellDeleted);
   const eject = () => {
     tape.eject();
     see(covered);
@@ -215,7 +216,7 @@ export function Studio({ english }: { english: Sample }) {
     if (!keep) return;
     // Nothing of a chat that was kept is left on the device. For as long as the message stands, it can be had back.
     setKeep(false);
-    void drafts.forget();
+    forget();
     const kept = now;
     const back = () => kept && void bring(kept, kept).then((opened) => opened && setKeep(true));
     toast(t("The chat that was kept on this device has been deleted."), { action: kept ? { label: t("Undo"), onClick: back } : undefined });
@@ -225,6 +226,14 @@ export function Studio({ english }: { english: Sample }) {
     setKeep(false);
     toast.error(t("This browser does not let the page keep the chat."), { description: t("The storage may be full, or this is a private window.") });
   }, [keep, drafts.refused]);
+  // What is kept can be deleted on the privacy page or in another tab. The chat stays open here, and a later change must not write it back.
+  useEffect(() => {
+    if (!keep || drafts.savedAt === null) return;
+    return watchChat(() => {
+      setKeep(false);
+      toast(t("The chat that was kept on this device has been deleted."));
+    });
+  }, [keep, drafts.savedAt]);
   const [waiting] = useState(() => onlyHere);
   // As long as a chat is only here, the other design and every link open beside it.
   useEffect(() => {
@@ -378,7 +387,7 @@ export function Studio({ english }: { english: Sample }) {
         keep={keep}
         setKeep={(next) => {
           setKeep(next);
-          if (!next) void drafts.forget();
+          if (!next) forget();
         }}
         pick={intake.pick}
         eject={eject}

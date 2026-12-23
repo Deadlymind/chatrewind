@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "@/i18n";
 import { asideOf, earlyOf, readKey, removeKeys, toast } from "@/kit";
-import { arrangementKey, chatKey } from "@/studio/keep";
+import { arrangementKey, chatKey, tellDeleted } from "@/studio/keep";
 import { useLocale } from "@/use-locale";
 
 /** Each with the versions of another tab and of an early start, which are put aside next to it. */
@@ -28,6 +28,7 @@ export function ClearWork() {
     try {
       await removeKeys([...chats, ...orders]);
       if ("caches" in window) await caches.delete(shared);
+      tellDeleted();
       await look();
       toast.success(t("Cleared the saved work"));
     } catch {
