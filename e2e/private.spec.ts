@@ -218,6 +218,65 @@ test("the other design opens beside a chat that is only in this tab", async ({ p
   await expect(page.locator(".label-facts")).toContainText("3 people");
 });
 
+test("a link opens beside a chat that is only in this tab", async ({ page, context }) => {
+  const pages = page.locator(".top-pages");
+  await page.goto("/editor/");
+  await settle(page);
+  // With the sample alone a link is a link.
+  await pages.getByRole("link", { name: "FAQ" }).click();
+  await expect(page).toHaveURL(/\/faq\/$/);
+  await pages.getByRole("link", { name: "Rewind a chat" }).click();
+  await expect(page).toHaveURL(/\/editor\/$/);
+  await settle(page);
+
+  await openChat(page, chatOf(40));
+  await expect(title(page)).toHaveText("Your chat");
+  const [guide] = await Promise.all([context.waitForEvent("page", { timeout: 10_000 }), pages.getByRole("link", { name: "How it works" }).click()]);
+  await expect(title(guide)).toHaveText("What each poster counts");
+  await guide.close();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const menu = page.locator("#menu");
+  const [privacy] = await Promise.all([context.waitForEvent("page", { timeout: 10_000 }), menu.getByRole("link", { name: "Privacy" }).click()]);
+  await expect(title(privacy)).toHaveText("Your chat goes nowhere");
+  await privacy.close();
+  await expect(menu).toBeHidden();
+  await expect(title(page)).toHaveText("Your chat");
+  await expect(page.locator(".label-facts")).toContainText("3 people");
+
+  // A chat that is kept is there again whenever somebody comes back.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await keep(page);
+  await pages.getByRole("link", { name: "How it works" }).click();
+  await expect(page).toHaveURL(/\/guide\/$/);
+  await pages.getByRole("link", { name: "Rewind a chat" }).click();
+  await expect(title(page)).toHaveText("Your chat");
+});
+
+test("a chat waits while the command palette shows another page", async ({ page }) => {
+  await page.goto("/editor/");
+  await settle(page);
+  await openChat(page, chatOf(40));
+  await expect(title(page)).toHaveText("Your chat");
+  await nickname(page, "Quentin", "The birthday child");
+  await page.getByRole("switch", { name: "Names" }).click();
+  await expect(page.locator(".deck-stage")).toContainText("Quentin");
+  const goTo = async (name: string) => {
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    await page.getByRole("dialog", { name: "Commands" }).getByRole("combobox").fill(name);
+    await page.keyboard.press("Enter");
+  };
+  await goTo("How it works");
+  await expect(title(page)).toHaveText("What each poster counts");
+  await goTo("Rewind a chat");
+  await expect(title(page)).toHaveText("Your chat");
+  // It comes back as after any other pause: the nicknames are there, and the names are covered.
+  await row(page, "share").getByRole("button", { name: /Who wrote how much/ }).first().click();
+  await expect(page.locator(".deck-stage")).toContainText("The birthday child");
+  await expect(page.locator(".deck-stage")).not.toContainText("Quentin");
+  expect(await stored(page)).not.toContain("chat");
+});
+
 test("a second click while a picture is drawn saves nothing twice", async ({ page }) => {
   await page.goto("/editor/");
   await settle(page, 600);
