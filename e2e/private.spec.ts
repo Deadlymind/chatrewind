@@ -166,6 +166,28 @@ test("a chat that is kept stays until it is taken out, and even that can be undo
   await expect(title(page)).toHaveText("Your chat");
 });
 
+test("a chat that was deleted in another tab is not written back by the one where it is open", async ({ page, context }) => {
+  await page.goto("/editor/");
+  await settle(page);
+  await openChat(page, chatOf(40));
+  await expect(title(page)).toHaveText("Your chat");
+  await keep(page);
+  expect(await stored(page)).toContain("chat");
+  const other = await context.newPage();
+  await other.goto("/privacy/");
+  await other.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(other.locator(".clear-work p")).toHaveText("Nothing is kept on this device.");
+
+  // The chat is still open here, and what is changed now stays in this tab.
+  await nickname(page, "Quentin", "The birthday child");
+  await page.waitForTimeout(1500);
+  expect((await stored(page)).filter((key) => key.startsWith("chat"))).toEqual([]);
+  await about(page).click();
+  await expect(keepIt(page)).not.toBeChecked();
+  await keepIt(page).check();
+  await expect.poll(() => stored(page)).toContain("chat");
+});
+
 test("a chat that was kept by an earlier version of the page still opens", async ({ page }) => {
   await page.goto("/privacy/");
   await settle(page);
