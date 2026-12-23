@@ -1515,3 +1515,16 @@ button.only-phone {
     display: block;
   }
 }
+
+/* The three shapes share the line as their names need it: "Квадрат" is longer than "Square". */
+html:not([lang="en"]) .formats button {
+  min-width: min-content;
+}
+@media (max-width: 350px) {
+  html:not([lang="en"]) .formats button {
+    flex: 1 1 auto;
+    gap: 7px;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
