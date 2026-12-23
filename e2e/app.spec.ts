@@ -1,46 +1,11 @@
 // The journeys through ChatRewind: winding the tape, arranging and saving posters, opening
 // chats, keeping names out, searching, and all of it on a phone and with the keyboard alone.
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { type Download, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { listZip } from "../src/engine/zip";
+import { chatOf, current, openChat, people, row, saved, talk, tape } from "./chats";
 import { overflow, report, settle, shoot, sizes, watch } from "./site";
 
-const day = 86_400_000;
-const people = ["Quentin", "Rosalind", "Tobias"];
-const talk = ["The surprise is on Friday", "Who brings the cake", "Balloons are ordered 🎈", "He must not see this", "https://bakery.example/cake", "Photo of the cake", "Friday it is 😂", "The cake is a lie"];
-
-type ChatFile = { name: string; mimeType: string; buffer: Buffer };
-/** A chat of three people as an Android phone writes it. The title of the file is a secret as well. */
-function chatOf(days: number, each = 6, from = Date.UTC(2025, 0, 6)): ChatFile {
-  const lines: string[] = [];
-  for (let at = 0; at < days; at += 1) {
-    if (at > 20 && at < 29) continue;
-    for (let index = 0; index < each + (at % 5); index += 1) {
-      const when = new Date(from + at * day + (8 + ((index * 5 + at) % 15)) * 3_600_000 + index * 60_000);
-      const stamp = `${when.getUTCDate()}/${when.getUTCMonth() + 1}/${when.getUTCFullYear()}, ${String(when.getUTCHours()).padStart(2, "0")}:${String(when.getUTCMinutes()).padStart(2, "0")}`;
-      lines.push(`${stamp} - ${people[(index + at) % 7 < 4 ? 0 : (index * at) % 3]}: ${talk[(index + 3 * at) % talk.length]}`);
-    }
-  }
-  return { name: "WhatsApp Chat with Surprise for Quentin.txt", mimeType: "text/plain", buffer: Buffer.from(lines.join("\n")) };
-}
-
-const tape = (page: Page) => page.getByRole("slider", { name: "Position on the tape" });
-const row = (page: Page, track: string) => page.locator(`.order li[data-track="${track}"]`);
-const current = (page: Page) => page.locator(".order li[aria-current]");
-const bytes = async (download: Download) => readFileSync(await download.path());
-async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: string; data: Buffer }> {
-  const coming = page.waitForEvent("download").catch(async ({ message }: Error) => {
-    throw new Error(`${message}\nThe page says: ${(await page.locator(".save-keys, .k-toast").allInnerTexts()).join(" | ")}`);
-  });
-  const [download] = await Promise.all([coming, act()]);
-  return { name: download.suggestedFilename(), data: await bytes(download) };
-}
-async function openChat(page: Page, file: ChatFile, button = "Open a chat") {
-  const waiting = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: button }).first().click();
-  await (await waiting).setFiles(file);
-}
 const serious = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes.slice(0, 3).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
@@ -99,7 +64,7 @@ test.describe("the front page", () => {
     await settle(page);
     await openChat(page, chatOf(60), "Open your chat");
     await expect(page).toHaveURL(/\/editor\/$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     expect(problems).toEqual([]);
   });
 
@@ -268,12 +233,22 @@ test.describe("the workspace", () => {
     await page.goto("/editor/");
     await settle(page);
     await openChat(page, chatOf(90));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     const stage = page.locator(".deck-stage");
     const check = page.locator(".save-check");
     await expect(check).toHaveText("No name and no word can be read");
-    for (const name of people) await expect(stage).not.toContainText(name);
-    await expect(page.locator(".figures")).not.toContainText("Rosalind");
+    // Nowhere on the page, not even in a tooltip or in what a screen reader says.
+    const given = async () => {
+      const markup = await page.locator("body").evaluate((body) => body.outerHTML);
+      return people.filter((name) => markup.includes(name)).concat((await page.title()).match(/Quentin|Surprise/) ?? []);
+    };
+    expect(await given()).toEqual([]);
+    for (const tab of ["Figures", "Messages", "Posters"]) {
+      const key = page.getByRole("button", { name: tab, exact: true });
+      if (await key.isVisible()) await key.click();
+      await page.waitForTimeout(300);
+      expect(await given(), tab).toEqual([]);
+    }
     const all = await saved(page, () => page.getByRole("button", { name: "Save all as ZIP" }).click());
     expect(all.name).toBe("Posters.zip");
     await shoot(page, "app-own-chat");
@@ -290,6 +265,7 @@ test.describe("the workspace", () => {
 
     await page.getByRole("switch", { name: "Names" }).click();
     await expect(stage).toContainText("Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
     await expect(check).toHaveText("Can be read: 3 names");
     await page.getByRole("switch", { name: "Words" }).click();
     await expect(check).toHaveText(/^Can be read: 3 names and [1-9]\d* words?$/);
@@ -309,14 +285,14 @@ test.describe("the workspace", () => {
     const title = page.getByRole("heading", { level: 1 });
     const club = await title.textContent();
     await openChat(page, chatOf(40));
-    await expect(title).toHaveText("Surprise for Quentin");
+    await expect(title).toHaveText("Your chat");
     await page.waitForTimeout(1000);
     await page.reload();
     await settle(page);
     await expect(title).toHaveText(club ?? "");
 
     await openChat(page, chatOf(40));
-    await expect(title).toHaveText("Surprise for Quentin");
+    await expect(title).toHaveText("Your chat");
     // What was arranged comes back together with the chat.
     await page.getByRole("button", { name: "Square" }).click();
     await page.getByRole("button", { name: "About this chat" }).click();
@@ -328,13 +304,13 @@ test.describe("the workspace", () => {
     await expect(page.locator(".note.bad")).toBeVisible();
     await page.waitForTimeout(1200);
     await page.reload();
-    await expect(title).toHaveText("Surprise for Quentin");
+    await expect(title).toHaveText("Your chat");
     await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
     await page.waitForTimeout(1200);
     await page.goto("/privacy/");
     await expect(page.getByText("A chat is kept on this device.")).toBeVisible();
     await page.goto("/editor/");
-    await expect(title).toHaveText("Surprise for Quentin");
+    await expect(title).toHaveText("Your chat");
     await expect(page.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "About this chat" }).click();
     await page.getByRole("button", { name: "Take the chat out" }).click();
@@ -352,7 +328,7 @@ test.describe("the workspace", () => {
       await settle(one, 1200);
       await openChat(one, file);
     }
-    await expect(title(page)).toHaveText("Surprise for Quentin");
+    await expect(title(page)).toHaveText("Your chat");
     await expect(title(other)).toHaveText("Bakers");
     for (const one of [page, other]) {
       await one.bringToFront();
@@ -364,7 +340,7 @@ test.describe("the workspace", () => {
     await page.reload();
     await expect(title(page)).toHaveText("Bakers");
     await page.getByRole("button", { name: "Show the other one" }).click();
-    await expect(title(page)).toHaveText("Surprise for Quentin");
+    await expect(title(page)).toHaveText("Your chat");
     await expect(page.getByRole("button", { name: "Switch back" })).toBeVisible();
     await shoot(page, "app-two-tabs");
     await page.goto("/privacy/");
@@ -373,7 +349,7 @@ test.describe("the workspace", () => {
     await expect(page.getByText("Nothing is kept on this device.")).toBeVisible();
     await page.goto("/editor/");
     await settle(page, 1200);
-    await expect(title(page)).not.toHaveText(/Bakers|Quentin/);
+    await expect(title(page)).not.toHaveText(/Bakers|Your chat/);
     await expect(page.getByRole("button", { name: "Show the other one" })).toHaveCount(0);
   });
 
@@ -421,7 +397,7 @@ test.describe("the workspace", () => {
     await page.goto("/editor/");
     await settle(page);
     await openChat(page, chatOf(90));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     await page.locator("body").press("/");
     const field = page.getByRole("searchbox", { name: "Search in the messages" });
     await expect(field).toBeFocused();
@@ -460,7 +436,7 @@ test.describe("the workspace", () => {
     await page.goto("/editor/");
     await settle(page);
     await openChat(page, chatOf(90));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     await page.getByRole("button", { name: "More ways to save" }).click();
     await shoot(page, "app-more-ways");
     await expect(page.getByRole("button", { name: "Save all as ZIP" })).toHaveCount(1);
@@ -556,18 +532,21 @@ test.describe("the workspace", () => {
     await expect(dialog.getByRole("listitem")).toHaveCount(2);
     await shoot(page, "app-which-chat");
     await dialog.getByRole("button", { name: /Hikers/ }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hikers");
     await expect(page.locator(".label-facts")).toContainText("40 messages");
+    // With only two people it could be called after one of them.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
+    await page.getByRole("switch", { name: "Names" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hikers");
   });
 
   test("a file that is no chat says what to do, and the open chat stays", async ({ page }) => {
     await page.goto("/editor/");
     await settle(page);
     await openChat(page, chatOf(40));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     await openChat(page, { name: "poem.txt", mimeType: "text/plain", buffer: Buffer.from("Roses are red\nand have no date") });
     await expect(page.locator(".note.bad")).toContainText("No messages with a date were found");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     await shoot(page, "app-no-chat");
     await page.locator(".note.bad").getByRole("button", { name: "Close" }).click();
     await expect(page.locator(".note")).toHaveCount(0);
@@ -616,7 +595,7 @@ test.describe("the workspace", () => {
     // The test itself hands over ten megabytes through the page. From here on it is our own work.
     await page.evaluate(() => Object.assign(window, { longest: 0 }));
     await shoot(page, "app-reading");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin", { timeout: 60_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat", { timeout: 60_000 });
     const seconds = (Date.now() - start) / 1000;
     const longest = await page.evaluate(() => Math.round((window as unknown as { longest: number }).longest));
     const count = await page.locator(".label-facts li").first().textContent();
@@ -829,7 +808,7 @@ test.describe("without a connection", () => {
     await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
     await context.setOffline(true);
     await openChat(page, chatOf(90));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Surprise for Quentin");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your chat");
     const { name, data } = await saved(page, () => page.getByRole("button", { name: "Save this poster" }).click());
     expect([name, data.readUInt32BE(16)]).toEqual(["The whole tape.png", 1080]);
   });

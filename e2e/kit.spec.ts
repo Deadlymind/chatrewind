@@ -104,6 +104,91 @@ test("takes over the theme of the app the visitor came from", async ({ page }) =
   }
 });
 
+const picked = () => localStorage.getItem("loadout.language");
+
+test.describe("for somebody whose browser speaks Arabic", () => {
+  test.use({ locale: "ar-EG" });
+
+  test("opens in Arabic, and is never seen in English", async ({ page }) => {
+    await page.addInitScript(() => {
+      // Only the words may bring the page into sight here, not the time that has passed.
+      const later = window.setTimeout;
+      window.setTimeout = ((work: () => void, wait?: number) => later(work, wait === 800 ? 60_000 : wait)) as typeof window.setTimeout;
+      new MutationObserver(() => {
+        const { dataset, lang } = document.documentElement;
+        if (dataset.arriving === undefined) dataset.seenIn ??= lang;
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-arriving"] });
+    });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-seen-in", "ar");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("body")).toHaveCSS("opacity", "1");
+    // Nobody picked this language: whoever gets the address reads the page in their own.
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(picked)).toBeNull();
+    // English is a choice like any other.
+    await page.locator(".ld-lang select:visible").first().selectOption("en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await settle(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  });
+
+  test("shows itself while its scripts are still on the way", async ({ page }) => {
+    let send = () => {};
+    const held = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const words = page.waitForRequest("**/locales/ar.json*");
+    await page.goto("/", { waitUntil: "commit" });
+    await words;
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("body")).toHaveCSS("opacity", "1");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    send();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  });
+});
+
+test("keeps the language somebody picked when its words do not come", async ({ page }) => {
+  await page.route("**/locales/de.json*", (route) => route.abort());
+  await page.goto("/?lang=de");
+  const notice = page.locator("#ld-failure");
+  await expect(notice).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  expect(await page.evaluate(picked)).toBe("de");
+  await page.unroute("**/locales/de.json*");
+  await notice.getByRole("button").first().click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(notice).toBeHidden();
+
+  // Somebody who leaves before the words are there still reads German on the next page.
+  await page.route("**/locales/de.json*", () => {});
+  await page.goto("/?lang=de");
+  await page.goto("/privacy/");
+  expect(await page.evaluate(picked)).toBe("de");
+});
+
+test("a typeface is only stood in for where it has the letters itself", async ({ page }) => {
+  // The stand-in is Arial at the width of the typeface. For letters that will never come it is too large: see scripts/offline.mjs.
+  await page.goto("/");
+  await settle(page);
+  const wrong = await page.evaluate(() => {
+    const bare = (name: string) => name.replace(/["']/g, "");
+    const faces = [...document.fonts];
+    return faces
+      .filter((face) => bare(face.family).endsWith(" Fallback") && face.unicodeRange === "U+0-10FFFF")
+      .map((face) => bare(face.family).replace(/ Fallback$/, ""))
+      .filter((name) => faces.some((face) => bare(face.family) === name) && faces.every((face) => bare(face.family) !== name || face.unicodeRange !== "U+0-10FFFF"));
+  });
+  expect(wrong).toEqual([]);
+});
+
 test("can be installed", async ({ page }) => {
   await page.goto("/");
   const address = await page.locator('link[rel="manifest"]').getAttribute("href");
