@@ -1347,9 +1347,12 @@ button.only-phone {
   .studio .stage {
     width: min(100cqw - 116px, (100cqh - 14px) * var(--shape));
   }
+  /* In the middle, also where the stage is low: back and forward have the corners. */
   .leaf {
+    align-self: center;
     width: 44px;
     height: 56px;
+    margin-top: 0;
   }
   .leaf.before {
     margin-right: 7px;
